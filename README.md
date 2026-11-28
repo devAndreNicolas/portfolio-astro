@@ -1,11 +1,42 @@
-# André Nicolas — portfolio e career kit
+# André Nicolas — site de serviços e career kit
 
 Este repositório mantém duas áreas separadas de propósito:
 
-- `src/`: portfolio Astro público.
+- `src/`: site comercial Astro, com catálogo, páginas de serviços e contato direto.
 - `career/`: evidências profissionais, vagas, fontes LaTeX e análise de CV.
 
-O portfolio e a biblioteca pública de PDFs estão em produção. A rota `/cv/` permite baixar os currículos canônicos e `/career/` mostra o painel operacional não indexado. Nenhuma delas é colocada na navegação ou no sitemap.
+A rota `/cv/` distribui os currículos canônicos e `/career/` mostra o painel operacional. Os endereços legados em `/work/` continuam acessíveis pelo link direto. Essas rotas ficam fora da navegação comercial e do sitemap.
+
+## Site comercial
+
+Use Node.js 22.12 ou superior e pnpm 11. Para desenvolvimento local, copie `.env.example` para `.env` se o arquivo ainda não existir, rode `pnpm install` e inicie `pnpm dev`.
+
+| Configuração | Finalidade |
+| --- | --- |
+| `SITE_URL` | Domínio das canônicas, Open Graph, robots e sitemap. A configuração padrão usa o endereço Vercel anterior. |
+| `PUBLIC_WHATSAPP_NUMBER` | Número com DDI e DDD, só dígitos. O e-mail funciona como canal imediato e alternativa. |
+| `PUBLIC_INSTAGRAM_URL` | URL HTTPS do perfil profissional público. |
+| `PUBLIC_GA4_ID` | ID do fluxo GA4. Sem valor, a medição fica desativada. |
+| `PUBLIC_GOOGLE_SITE_VERIFICATION` | Token opcional da metatag de verificação no Search Console. |
+
+### Catálogo e conteúdo
+
+O site gera HTML estático em Astro e usa o deploy Vercel existente. `src/layouts/StudioLayout.astro` reúne a estrutura e os metadados comerciais. Componentes e estilos ficam em `src/components/studio/` e `src/styles/studio.css`. O JavaScript atende navegação móvel, seleção de assunto no contato e medição consentida. As fontes são hospedadas no próprio site.
+
+- **Serviços e expansão.** Adicione a descrição, escopo, exemplos, benefícios, perguntas, mensagem e metadados em `src/data/services.ts`. Para ativar uma entrada futura, complete os campos de `AvailableService`, confirme a região e use o estado `available`. `coming-soon` e `hidden` ficam fora do catálogo, das rotas, dos contatos contextuais e do sitemap. Use `featured` para destacar uma oferta na home.
+- **Investimento.** O site explica como o valor é definido na proposta. Para uma oferta com preço público, atualize os textos da página e documente o que o valor inclui.
+- **Canais e relatos.** O e-mail e as redes verificadas ficam em `src/data/business.ts`. Adicione relatos autorizados em `src/data/testimonials.ts`. O bloco aparece quando há conteúdo.
+- **Projetos.** Arquivos Markdown em `src/content/work/` preservam registros históricos. Novos registros seguem o schema de `src/content.config.ts`. A navegação comercial se concentra na contratação.
+
+### Medição e validação
+
+O script em `src/components/studio/Measurement.astro` preserva UTMs em links internos. Após a permissão, envia `page_view`, `service_viewed`, `quote_requested` (abertura do fluxo), `whatsapp_clicked` e `email_clicked`. Os eventos carregam a página, o serviço quando aplicável e a campanha. A pessoa envia a mensagem no canal escolhido. A inferência de conversas recebidas exige confirmação no próprio canal.
+
+Com `pnpm validate` e `pnpm typecheck`, verifique build, CVs e tipos. Para testar a versão estática, rode `pnpm exec playwright install chromium` uma vez, execute `pnpm preview --host 127.0.0.1 --port 4321` e, em outro terminal, `pnpm site:test`. O teste verifica navegação, contato, sitemap, acessibilidade automatizada e seis larguras. Os screenshots ficam em `node_modules/.cache/studio-review`.
+
+### Publicação
+
+Mantenha o projeto Vercel atual com preset Astro, comando `pnpm build` e saída `dist`. Configure o domínio e as variáveis na Vercel, valide um preview da branch e só então promova o deploy de produção. Confira o [guia de lançamento](docs/lancamento.md) para checklist, SEO, campanhas e Instagram.
 
 ## Operação diária
 

@@ -1,12 +1,22 @@
 // @ts-check
 import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
+import { existsSync } from 'node:fs';
 
-// https://astro.build/config
-const site = process.env.SITE_URL ?? 'https://portfolio-andrenicolas.vercel.app';
+if (existsSync('.env')) process.loadEnvFile('.env');
+const site = process.env.SITE_URL?.trim() || 'https://portfolio-andrenicolas.vercel.app';
+const excludedPaths = new Set(['/cv', '/career', '/about', '/404']);
 
 export default defineConfig({
-  // Set SITE_URL in .env and on the deployment platform before production builds.
   site,
-  integrations: site ? [sitemap({ filter: (page) => !page.endsWith("/cv/") && !page.endsWith("/career/") })] : [],
+  redirects: { '/about': '/sobre/' },
+  integrations: [sitemap({
+    filter(page) {
+      const path = new URL(page).pathname.replace(/\/$/, '');
+      return !excludedPaths.has(path) && !path.startsWith('/work/');
+    },
+    serialize(item) {
+      return { ...item, url: item.url.endsWith('/') ? item.url : `${item.url}/` };
+    },
+  })],
 });

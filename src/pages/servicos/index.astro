@@ -1,0 +1,24 @@
+---
+import StudioLayout from "../../layouts/StudioLayout.astro";
+import Breadcrumb from "../../components/studio/Breadcrumb.astro";
+import ServiceList from "../../components/studio/ServiceList.astro";
+import Quote from "../../components/studio/Quote.astro";
+import { availableServices, categories } from "../../data/services";
+const groups = Object.entries(categories).map(([key, title]) => ({ key, title, services: availableServices.filter((service) => service.category === key) })).filter((group) => group.services.length);
+const origin = Astro.site ?? Astro.url;
+const structuredData = [{ "@type": "ItemList", itemListElement: availableServices.map((service, index) => ({
+  "@type": "ListItem", position: index + 1, name: service.name, url: new URL(`/servicos/${service.slug}/`, origin).href,
+})) }];
+---
+<StudioLayout title="Serviços de tecnologia em Maceió | André Nicolas" description="Conheça os serviços digitais de André Nicolas em Maceió e remotamente: sistemas sob medida, criação de sites, landing pages, automação e integrações." structuredData={structuredData}>
+  <div class="studio-wrap inner-hero">
+    <Breadcrumb crumbs={[{ label: "Serviços" }]} />
+    <p class="label">Maceió, AL · Atendimento remoto</p>
+    <h1>Serviços de tecnologia.</h1>
+    <p class="lead">Escolha pelo que você precisa resolver. Cada serviço explica o que pode entrar na proposta e como funciona a entrega.</p>
+  </div>
+  {groups.map((group) => <section class="studio-wrap catalog-section" aria-labelledby={group.key}>
+    <h2 id={group.key}>{group.title}</h2><ServiceList services={group.services} showQuote />
+  </section>)}
+  <Quote title="Quer ajuda para definir o serviço?" />
+</StudioLayout>

@@ -1,0 +1,52 @@
+---
+import StudioLayout from "../../layouts/StudioLayout.astro";
+import Button from "../../components/studio/Button.astro";
+import Breadcrumb from "../../components/studio/Breadcrumb.astro";
+import FAQ from "../../components/studio/FAQ.astro";
+import Quote from "../../components/studio/Quote.astro";
+import { availableServices, type AvailableService } from "../../data/services";
+import { quotePath } from "../../data/business";
+import { areas, identity } from "../../data/seo";
+
+export function getStaticPaths() {
+  return availableServices.map((service) => ({ params: { slug: service.slug }, props: { service } }));
+}
+interface Props { service: AvailableService; }
+const { service } = Astro.props;
+const origin = Astro.site ?? Astro.url;
+const serviceURL = new URL(`/servicos/${service.slug}/`, origin).href;
+const structuredData = [
+  {
+    "@type": "Service", name: service.name, url: serviceURL, description: service.seoDescription,
+    provider: { "@id": identity(origin)["@id"] }, areaServed: areas(),
+  },
+  {
+    "@type": "BreadcrumbList", itemListElement: [["Início", "/"], ["Serviços", "/servicos/"], [service.name, serviceURL]].map(([name, href], index) => ({
+      "@type": "ListItem", position: index + 1, name, item: new URL(href, origin).href,
+    })),
+  },
+];
+---
+<StudioLayout title={service.seoTitle} description={service.seoDescription} structuredData={structuredData} view="service_viewed" service={service.slug}>
+  <header class="studio-wrap inner-hero">
+    <Breadcrumb crumbs={[{ label: "Serviços", href: "/servicos/" }, { label: service.name }]} />
+    <p class="label">{service.name} · {service.serviceArea}</p>
+    <h1>{service.headline}</h1>
+    <p class="lead">{service.description}</p>
+    <Button href={quotePath(service.slug)} event="quote_requested" service={service.slug}>Solicitar orçamento</Button>
+  </header>
+  <section class="studio-band">
+    <div class="studio-wrap service-detail split-section">
+      <div><p class="label">Para quem</p><h2>{service.name}</h2><p>{service.audience}</p></div>
+      <div><h3>O que pode entrar no escopo</h3><ul class="lined-list">{service.useCases.map((item) => <li>{item}</li>)}</ul><h3>O que isso facilita</h3><ul class="lined-list">{service.benefits.map((item) => <li>{item}</li>)}</ul></div>
+    </div>
+  </section>
+  <section class="studio-wrap studio-section split-section">
+    <div><p class="label">Da conversa à entrega</p><h2>Como funciona</h2></div>
+    <ol class="detail-process">{service.process.map((item) => <li>{item}</li>)}</ol>
+  </section>
+  <section class="studio-wrap studio-section split-section rule-top">
+    <div><h2>Perguntas frequentes</h2></div><FAQ items={service.faq} />
+  </section>
+  <Quote service={service.slug} title={`Vamos falar sobre ${service.name.toLowerCase()}?`} />
+</StudioLayout>

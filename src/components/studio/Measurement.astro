@@ -1,0 +1,139 @@
+---
+import { business } from "../../data/business";
+---
+{business.analyticsId && <aside class="privacy-panel" aria-label="Preferências de medição" data-measurement={business.analyticsId} hidden>
+  <p>Com sua permissão, uso medição para saber quais páginas e canais ajudam visitantes a chegar ao contato. <a href="/privacidade/">Política de privacidade</a>.</p>
+  <div><button type="button" data-privacy-choice="denied">Recusar</button><button type="button" data-privacy-choice="granted">Permitir medição</button></div>
+</aside>}
+<script>
+  type Choice = "granted" | "denied";
+  type EventProperties = Record<string, string>;
+  const campaignFields: Record<string, string> = {
+    utm_source: "campaign_source",
+    utm_medium: "campaign_medium",
+    utm_campaign: "campaign_name",
+    utm_content: "campaign_content",
+    utm_term: "campaign_term",
+  };
+  const current = new URL(location.href);
+  const panel = document.querySelector<HTMLElement>("[data-measurement]");
+  const id = panel?.dataset.measurement;
+  const originPage = current.searchParams.get("origem");
+  const commercialPath = /^\/(?:servicos\/(?:[a-z-]+\/)?|sobre\/)?$/;
+  const attribution: EventProperties = {};
+
+  for (const key of Object.keys(campaignFields)) {
+    const value = current.searchParams.get(key);
+    if (value && /^[a-z0-9_-]{1,80}$/i.test(value)) attribution[key] = value;
+  }
+
+  // Keep campaign context in ordinary internal links, without browser storage.
+  if (id || Object.keys(attribution).length) {
+    for (const link of document.querySelectorAll<HTMLAnchorElement>("a[href^='/']")) {
+      const destination = new URL(link.href, location.origin);
+      if (destination.origin !== location.origin || destination.pathname === "/privacidade/") continue;
+      for (const [key, value] of Object.entries(attribution)) {
+        if (!destination.searchParams.has(key)) destination.searchParams.set(key, value);
+      }
+      if (id && destination.pathname === "/contato/" && commercialPath.test(current.pathname)) {
+        destination.searchParams.set("origem", current.pathname);
+      }
+      if (destination.href !== link.href) link.href = destination.href;
+    }
+  }
+
+  const preferenceKey = "andre-nicolas-measurement";
+  const globals = window as typeof window & {
+    dataLayer?: unknown[];
+    [key: `ga-disable-${string}`]: boolean;
+  };
+  let choice: Choice | undefined;
+  let started = false;
+  let preferenceButton: HTMLElement | undefined;
+
+  try {
+    const stored = localStorage.getItem(preferenceKey);
+    if (stored === "granted" || stored === "denied") choice = stored;
+  } catch {
+    // The choice remains valid for this page when storage is unavailable.
+  }
+
+  function gtag(..._args: unknown[]) {
+    (globals.dataLayer ??= []).push(arguments);
+  }
+
+  function track(name: string, extra: EventProperties = {}) {
+    if (!started || choice !== "granted") return;
+    gtag("event", name, {
+      page_location: `${location.origin}${location.pathname}`,
+      page_referrer: "",
+      source_page: location.pathname,
+      ...(location.pathname === "/contato/" && originPage && commercialPath.test(originPage) ? { origin_page: originPage } : {}),
+      ...attribution,
+      ...extra,
+    });
+  }
+
+  function startMeasurement() {
+    if (!id || started || choice !== "granted") return;
+    started = true;
+    globals[`ga-disable-${id}`] = false;
+    gtag("consent", "default", {
+      analytics_storage: "granted", ad_storage: "denied",
+      ad_user_data: "denied", ad_personalization: "denied",
+    });
+    gtag("js", new Date());
+    gtag("config", id, {
+      send_page_view: false, allow_google_signals: false, allow_ad_personalization_signals: false,
+      page_location: `${location.origin}${location.pathname}`, page_referrer: "",
+      ...Object.fromEntries(Object.entries(attribution).map(([key, value]) => [campaignFields[key], value])),
+    });
+    const script = document.createElement("script");
+    script.async = true;
+    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(id)}`;
+    document.head.append(script);
+    track("page_view");
+    const { pageView, pageService } = document.body.dataset;
+    if (pageView && pageService) track(pageView, { service: pageService });
+  }
+
+  if (panel && id) {
+    if (!choice) panel.hidden = false;
+    if (choice === "granted") startMeasurement();
+    for (const button of document.querySelectorAll<HTMLElement>("[data-privacy-open]")) {
+      button.addEventListener("click", () => {
+        preferenceButton = button;
+        panel.hidden = false;
+        panel.querySelector("button")?.focus();
+      });
+    }
+    for (const button of panel.querySelectorAll<HTMLButtonElement>("[data-privacy-choice]")) {
+      button.addEventListener("click", () => {
+        choice = button.dataset.privacyChoice === "granted" ? "granted" : "denied";
+        try { localStorage.setItem(preferenceKey, choice); } catch { /* optional persistence */ }
+        panel.hidden = true;
+        preferenceButton?.focus();
+        if (choice === "granted") {
+          if (started) {
+            globals[`ga-disable-${id}`] = false;
+            gtag("consent", "update", { analytics_storage: "granted" });
+          } else {
+            startMeasurement();
+          }
+        } else {
+          globals[`ga-disable-${id}`] = true;
+          if (started) gtag("consent", "update", { analytics_storage: "denied" });
+        }
+      });
+    }
+  }
+
+  document.addEventListener("click", (event) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>("a[data-track]");
+    if (link?.dataset.track) {
+      const service = link.dataset.service ?? document.body.dataset.pageService;
+      track(link.dataset.track, service ? { service } : {});
+    }
+  });
+</script>

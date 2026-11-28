@@ -1,0 +1,198 @@
+import assert from "node:assert/strict";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
+import { chromium } from "playwright";
+import AxeBuilder from "@axe-core/playwright";
+
+const base = new URL(process.env.STUDIO_TEST_URL ?? "http://127.0.0.1:4321");
+const screenshots = process.env.STUDIO_SCREENSHOTS_DIR ?? "node_modules/.cache/studio-review";
+const configured = process.env.STUDIO_TEST_CONFIGURED === "1";
+await mkdir(screenshots, { recursive: true });
+
+const browser = await chromium.launch();
+const context = await browser.newContext();
+const page = await context.newPage();
+const failures = [];
+const googleRequests = [];
+
+await context.route("https://www.googletagmanager.com/**", (route) => {
+  googleRequests.push(route.request().url());
+  return route.fulfill({ contentType: "application/javascript", body: "" });
+});
+page.on("pageerror", (error) => failures.push(error.message));
+page.on("console", (message) => {
+  if (message.type() === "error") failures.push(message.text());
+});
+
+function navigate(path) {
+  return page.goto(new URL(path, base).href);
+}
+
+async function expectNoOverflow(width, path) {
+  const actual = await page.evaluate(() => document.documentElement.scrollWidth);
+  assert.ok(actual <= width, `Overflow em ${path} a ${width}px: ${actual}px`);
+}
+
+async function checkAccessibility(path) {
+  const result = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+  assert.deepEqual(result.violations.map(({ id, nodes }) => ({ id, targets: nodes.map(({ target }) => target) })), [], path);
+}
+
+try {
+  assert.equal((await navigate("/servicos/"))?.status(), 200);
+  const servicePaths = await page.locator("a.service-entry").evaluateAll((links) => links.map((link) => new URL(link.getAttribute("href"), location.href).pathname));
+  assert.equal(servicePaths.length, 7, "O lançamento tem sete serviços disponíveis");
+  const paths = ["/", "/servicos/", "/sobre/", "/contato/", "/privacidade/", ...servicePaths];
+  const links = new Set();
+  const titles = new Set();
+
+  if (!configured) {
+    for (const width of [360, 390, 768, 1024, 1440, 1920]) {
+      await page.setViewportSize({ width, height: width < 700 ? 900 : 1050 });
+      for (const path of paths) {
+        assert.equal((await navigate(path))?.status(), 200);
+        await expectNoOverflow(width, path);
+        if (path === "/") {
+          await page.locator(".about-grid img").evaluate((image) => { image.loading = "eager"; });
+          await page.evaluate(() => document.fonts.ready);
+          await page.screenshot({ path: join(screenshots, `home-${width}.png`), fullPage: true });
+        }
+        if ([390, 1440].includes(width) && ["/servicos/", "/servicos/landing-pages/", "/contato/"].includes(path)) {
+          const name = path.split("/").filter(Boolean).at(-1);
+          await page.evaluate(() => document.fonts.ready);
+          await page.screenshot({ path: join(screenshots, `${name}-${width}.png`), fullPage: true });
+        }
+      }
+    }
+
+    await page.setViewportSize({ width: 390, height: 900 });
+    await navigate("/");
+    const menu = page.locator(".mobile-nav summary");
+    await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Ir para o conteúdo");
+    await page.keyboard.press("Enter");
+    assert.equal(await page.evaluate(() => document.activeElement?.id), "conteudo");
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    assert.ok(await page.locator(".mobile-nav nav").isVisible());
+    await checkAccessibility("Menu aberto");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator(".mobile-nav nav").isVisible(), false);
+    assert.equal(await menu.evaluate((summary) => summary === document.activeElement), true);
+
+    const faq = page.locator(".faq-list details").first();
+    await faq.locator("summary").focus();
+    await page.keyboard.press("Enter");
+    assert.ok(await faq.locator("p").isVisible());
+
+    for (const path of paths) {
+      await navigate(path);
+      assert.equal(await page.locator("h1").count(), 1, path);
+      const title = await page.title();
+      assert.ok(title && !titles.has(title), `Título repetido em ${path}`);
+      titles.add(title);
+      assert.ok(await page.locator('meta[name="description"]').getAttribute("content"));
+      const canonical = new URL(await page.locator('link[rel="canonical"]').getAttribute("href"));
+      assert.equal(canonical.pathname, path);
+      assert.equal(await page.locator('meta[property="og:url"]').getAttribute("content"), canonical.href);
+      assert.equal(new URL(await page.locator('meta[property="og:image"]').getAttribute("content")).pathname, "/assets/servicos-social.png");
+      JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
+      await checkAccessibility(path);
+      const addressLinks = await page.locator("a[href]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
+      for (const href of addressLinks) {
+        const url = new URL(href, new URL(path, base));
+        if (url.origin === base.origin) links.add(url.href);
+      }
+    }
+    for (const href of links) {
+      const url = new URL(href);
+      assert.ok((await context.request.get(url.href)).ok(), href);
+      if (url.hash && url.hash !== "#conteudo") {
+        await page.goto(url.href);
+        assert.ok(await page.locator(url.hash).count(), href);
+      }
+    }
+
+    for (const asset of ["/favicon.svg", "/assets/servicos-social.png", "/assets/andre-nicolas.webp"]) {
+      assert.ok((await context.request.get(new URL(asset, base).href)).ok(), asset);
+    }
+    const robots = await (await context.request.get(new URL("/robots.txt", base).href)).text();
+    assert.match(robots, /Sitemap: https?:\/\/\S+\/sitemap-index.xml/);
+    const sitemap = await (await context.request.get(new URL("/sitemap-0.xml", base).href)).text();
+    assert.doesNotMatch(sitemap, /\/work\/|\/career\/|\/cv\/|\/about\/|manutencao-de-computadores/);
+    for (const path of paths) assert.ok(sitemap.includes(`${path}</loc>`), path);
+
+    await navigate("/about/");
+    await page.waitForURL("**/sobre/");
+    const legacy = await context.request.get(new URL("/work/fecharacha/", base).href);
+    assert.equal(legacy.status(), 200);
+    assert.match(await legacy.text(), /name="robots" content="noindex/);
+    assert.equal((await context.request.get(new URL("/servicos/manutencao-de-computadores/", base).href)).status(), 404);
+    assert.equal((await navigate("/pagina-que-nao-existe/"))?.status(), 404);
+    assert.equal(await page.locator("h1").textContent(), "Página não encontrada.");
+  }
+
+  await navigate("/servicos/landing-pages/?utm_source=google&utm_medium=cpc&utm_campaign=landing_maceio");
+  assert.equal(googleRequests.length, 0, "Nenhum rastreador antes da permissão");
+  await page.locator("main a[data-track='quote_requested']").first().click();
+  const contactUrl = new URL(page.url());
+  assert.equal(contactUrl.pathname, "/contato/");
+  assert.equal(contactUrl.searchParams.get("utm_campaign"), "landing_maceio");
+  assert.equal(await page.locator("select").inputValue(), "landing-pages");
+  const email = page.locator("main a[data-track='email_clicked']");
+  assert.match(decodeURIComponent(await email.getAttribute("href")), /landing page/);
+  await page.locator("select").selectOption("bots-whatsapp");
+  assert.match(decodeURIComponent(await email.getAttribute("href")), /bot para organizar/);
+  const whatsapp = page.locator("main a[data-track='whatsapp_clicked']");
+
+  if (configured) {
+    assert.match(decodeURIComponent(await whatsapp.getAttribute("href")), /^https:\/\/wa.me\/\d+\?text=.*bot para organizar/);
+    assert.equal(await whatsapp.getAttribute("data-service"), "bots-whatsapp");
+    assert.ok(await page.getByText("Instagram de André Nicolas").isVisible());
+    await page.getByRole("button", { name: "Recusar", exact: true }).click();
+    assert.equal(googleRequests.length, 0);
+    await navigate("/servicos/landing-pages/?utm_source=google");
+    assert.equal(await page.locator("[data-measurement]").isVisible(), false);
+    await page.getByRole("button", { name: "Preferências de medição" }).click();
+    await Promise.all([
+      page.waitForResponse("https://www.googletagmanager.com/**"),
+      page.getByRole("button", { name: "Permitir medição" }).click(),
+    ]);
+    await page.waitForFunction(() => window.dataLayer?.some((entry) => entry[1] === "service_viewed"));
+    const view = await page.evaluate(() => Array.from(window.dataLayer.find((entry) => entry[1] === "service_viewed")));
+    assert.equal(view[2].service, "landing-pages");
+    assert.equal(view[2].utm_source, "google");
+    assert.equal(await page.evaluate(() => window.dataLayer.find((entry) => entry[0] === "config")[2].campaign_source), "google");
+    assert.ok(googleRequests.length > 0);
+
+    await page.locator("main a[data-track='quote_requested']").first().click();
+    await whatsapp.evaluate((link) => {
+      if (!(link instanceof HTMLAnchorElement)) throw new Error("Canal de WhatsApp inválido");
+      link.addEventListener("click", (event) => event.preventDefault(), { once: true });
+      link.click();
+    });
+    const click = await page.evaluate(() => Array.from(window.dataLayer.find((entry) => entry[1] === "whatsapp_clicked")));
+    assert.equal(click[2].service, "landing-pages");
+    assert.equal(click[2].source_page, "/contato/");
+    assert.equal(click[2].origin_page, "/servicos/landing-pages/");
+    await page.getByRole("button", { name: "Preferências de medição" }).click();
+    await page.getByRole("button", { name: "Recusar", exact: true }).click();
+    const requestsBefore = googleRequests.length;
+    await navigate("/servicos/");
+    assert.equal(googleRequests.length, requestsBefore, "Consentimento retirado");
+  } else {
+    assert.equal(await whatsapp.count(), 0);
+    assert.equal(await page.locator("[data-measurement]").count(), 0);
+    const withoutScript = await browser.newContext({ javaScriptEnabled: false });
+    const response = await withoutScript.newPage();
+    await response.goto(new URL("/contato/", base).href);
+    assert.match(await response.getByRole("link", { name: "Escrever um e-mail" }).getAttribute("href"), /^mailto:/);
+    await withoutScript.close();
+  }
+
+  // Missing routes intentionally log 404 in Chromium.
+  assert.deepEqual(failures.filter((message) => !/status of 404/.test(message)), []);
+  console.log(configured ? "WhatsApp, consentimento e eventos passaram com configuração de teste." : `${paths.length} páginas comerciais, seis larguras, acessibilidade automatizada, links, contato e sitemap verificados.`);
+} finally {
+  await browser.close();
+}

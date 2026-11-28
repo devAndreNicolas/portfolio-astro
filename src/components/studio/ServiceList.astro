@@ -1,0 +1,16 @@
+---
+import type { AvailableService } from "../../data/services";
+import { quotePath } from "../../data/business";
+interface Props { services: AvailableService[]; showQuote?: boolean; }
+const { services, showQuote = false } = Astro.props;
+---
+<ul class="service-ledger">
+  {services.map((service) => <li>
+    <a class="service-entry" href={`/servicos/${service.slug}/`}>
+      <h3>{service.name}</h3>
+      <p>{service.shortDescription}</p>
+      <span class="service-arrow" aria-hidden="true">↗</span>
+    </a>
+    {showQuote && <div class="service-extra"><p>{service.audience}</p><a class="text-link" href={quotePath(service.slug)} data-track="quote_requested" data-service={service.slug}>Pedir orçamento <span aria-hidden="true">↗</span></a></div>}
+  </li>)}
+</ul>

@@ -1,0 +1,22 @@
+---
+import StudioLayout from "../layouts/StudioLayout.astro";
+import Breadcrumb from "../components/studio/Breadcrumb.astro";
+import AboutIntro from "../components/studio/AboutIntro.astro";
+---
+<StudioLayout title="Sobre André Nicolas | Desenvolvimento de software em Maceió" description="Conheça André Nicolas, desenvolvedor independente em Maceió e tecnólogo pela UNCISAL. Atendimento direto para sistemas, sites e automações.">
+  <div class="studio-wrap inner-hero">
+    <Breadcrumb crumbs={[{ label: "Sobre" }]} />
+    <p class="label">Maceió, AL · Atendimento remoto</p>
+    <h1>André Nicolas.</h1>
+    <p class="lead">Desenvolvimento de software com atendimento direto, de quem vai entender o problema a quem vai entregar a solução.</p>
+  </div>
+  <section class="studio-band"><div class="studio-wrap studio-section"><AboutIntro detailed /></div></section>
+  <section class="studio-wrap studio-section split-section">
+    <div><p class="label">Como conduzo o trabalho</p><h2>O combinado fica claro.</h2></div>
+    <ul class="lined-list">
+      <li>Entendo como você trabalha hoje e quais situações precisam mudar.</li>
+      <li>Explico o que entra na proposta, as dependências e os custos externos quando existirem.</li>
+      <li>Você valida as etapas previstas. Na entrega, alinhamos acessos, uso e suporte conforme o projeto.</li>
+    </ul>
+  </section>
+</StudioLayout>

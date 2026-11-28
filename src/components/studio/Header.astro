@@ -1,0 +1,36 @@
+---
+import Mark from "./Mark.astro";
+import Button from "./Button.astro";
+const nav = [
+  ["/", "Início"], ["/servicos/", "Serviços"], ["/#como-funciona", "Como funciona"], ["/sobre/", "Sobre"], ["/contato/", "Contato"],
+] as const;
+const path = Astro.url.pathname;
+const current = (href: string) => href === "/" ? path === href : path.startsWith(href);
+---
+<header class="studio-header">
+  <div class="studio-wrap header-inner">
+    <a class="wordmark" href="/"><Mark /><span>André Nicolas<small>Serviços de tecnologia</small></span></a>
+    <nav class="desktop-nav" aria-label="Navegação principal">
+      {nav.map(([href, label]) => <a href={href} aria-current={current(href) ? "page" : undefined}>{label}</a>)}
+    </nav>
+    <div class="header-quote"><Button href="/contato/" event="quote_requested">Solicitar orçamento</Button></div>
+    <details class="mobile-nav">
+      <summary>Menu <span aria-hidden="true"></span></summary>
+      <nav aria-label="Navegação principal">
+        {nav.map(([href, label]) => <a href={href} aria-current={current(href) ? "page" : undefined}>{label}</a>)}
+      </nav>
+    </details>
+  </div>
+</header>
+<script>
+  const menu = document.querySelector<HTMLDetailsElement>(".mobile-nav");
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && menu?.open) {
+      menu.open = false;
+      menu.querySelector("summary")?.focus();
+    }
+  });
+  document.addEventListener("click", (event) => {
+    if (menu?.open && event.target instanceof Node && !menu.contains(event.target)) menu.open = false;
+  });
+</script>

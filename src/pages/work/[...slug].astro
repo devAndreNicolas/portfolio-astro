@@ -9,13 +9,13 @@ export async function getStaticPaths() {
 const { entry } = Astro.props;
 const { Content } = await render(entry);
 ---
-<BaseLayout title={`${entry.data.title} — André Nicolas`} description={entry.data.description}>
+<BaseLayout title={`${entry.data.title} — André Nicolas`} description={entry.data.description} noindex>
   <main class="case wrapper">
-    <a class="back" href="/#work">← All work</a>
+    <a class="back" href="/">← Início</a>
     <header><p class="eyebrow">{String(entry.data.order).padStart(2, "0")} · {entry.data.role ?? "Product engineering"}</p><h1 class="display">{entry.data.headline ?? entry.data.title}</h1><p class="summary">{entry.data.description}</p><div class="facts"><div><span>Role</span><p>{entry.data.role ?? "Product engineering"}</p></div><div><span>Focus</span><p>{entry.data.disciplines.join(" · ")}</p></div>{entry.data.liveUrl && <div><span>Live product</span><p><a href={entry.data.liveUrl} target="_blank" rel="noreferrer">Visit product ↗</a></p></div>}</div></header>
     <ProjectVisual type={entry.data.visual} title={entry.data.title} />
     <article class="content"><Content /></article>
-    <section class="next"><p class="eyebrow">More work</p><a href="/#work">Explore all projects <span aria-hidden="true">↗</span></a></section>
+    <section class="next"><p class="eyebrow">Atendimento comercial</p><a href="/servicos/">Conheça os serviços <span aria-hidden="true">↗</span></a></section>
   </main>
 </BaseLayout>
 <style>

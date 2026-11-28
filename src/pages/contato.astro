@@ -1,0 +1,70 @@
+---
+import StudioLayout from "../layouts/StudioLayout.astro";
+import Breadcrumb from "../components/studio/Breadcrumb.astro";
+import Button from "../components/studio/Button.astro";
+import { business, contactLinks } from "../data/business";
+import { availableServices } from "../data/services";
+const general = contactLinks();
+---
+<StudioLayout title="Solicite um orçamento | André Nicolas, Maceió e remoto" description="Conte o que você precisa resolver e converse diretamente com André Nicolas sobre sistemas, sites, automações e integrações.">
+  <div class="studio-wrap inner-hero">
+    <Breadcrumb crumbs={[{ label: "Contato" }]} />
+    <p class="label">Atendimento direto · Maceió e remoto</p>
+    <h1>Me conte o que precisa resolver.</h1>
+    <p class="lead">Você pode começar com uma descrição breve. A partir dela, conversamos sobre o serviço, o que entra no escopo e os próximos passos.</p>
+  </div>
+  <section class="studio-band">
+    <div class="studio-wrap studio-section split-section">
+      <div><h2>Escolha como conversar.</h2><p>Quando abrir o canal, você poderá editar a mensagem e incluir os detalhes do seu pedido antes de enviar.</p></div>
+      <div class="contact-channels" data-contact>
+        <div class="contact-picker" hidden>
+          <label for="quote-service">Serviço desejado</label>
+          <select id="quote-service" name="servico">
+            <option value="" data-email={general.email} data-whatsapp={general.whatsapp}>Quero ajuda para definir</option>
+            {availableServices.map((service) => {
+              const links = contactLinks(service);
+              return <option value={service.slug} data-email={links.email} data-whatsapp={links.whatsapp}>{service.name}</option>;
+            })}
+          </select>
+        </div>
+        <div class="action-row">
+          {general.whatsapp && <Button href={general.whatsapp} event="whatsapp_clicked">Conversar no WhatsApp</Button>}
+          <Button href={general.email} variant={general.whatsapp ? "outline" : "primary"} event="email_clicked">Escrever um e-mail</Button>
+        </div>
+        <p><a href={`mailto:${business.email}`}>{business.email}</a></p>
+        {business.instagram && <p><a href={business.instagram}>Instagram de André Nicolas</a></p>}
+      </div>
+    </div>
+  </section>
+  <section class="studio-wrap studio-section split-section">
+    <div><p class="label">Para a primeira conversa</p><h2>O que ajuda a entender seu pedido.</h2></div>
+    <ul class="lined-list"><li>O problema que você quer resolver ou a oferta que quer divulgar.</li><li>Como faz isso hoje e quem usaria a solução.</li><li>Ferramentas já em uso, referências ou prazo, se houver.</li></ul>
+  </section>
+</StudioLayout>
+<script>
+  const contact = document.querySelector<HTMLElement>("[data-contact]");
+  const picker = contact?.querySelector<HTMLElement>(".contact-picker");
+  const select = contact?.querySelector<HTMLSelectElement>("select");
+
+  function syncLinks() {
+    const option = select?.selectedOptions[0];
+    if (!option || !contact) return;
+    for (const channel of ["email", "whatsapp"]) {
+      const link = contact.querySelector<HTMLAnchorElement>(`[data-track="${channel}_clicked"]`);
+      const href = option.dataset[channel];
+      if (link && href) {
+        link.href = href;
+        if (option.value) link.dataset.service = option.value;
+        else delete link.dataset.service;
+      }
+    }
+  }
+
+  if (select && picker) {
+    const service = new URLSearchParams(location.search).get("servico");
+    if (service && Array.from(select.options).some((option) => option.value === service)) select.value = service;
+    syncLinks();
+    picker.hidden = false;
+    select.addEventListener("change", syncLinks);
+  }
+</script>

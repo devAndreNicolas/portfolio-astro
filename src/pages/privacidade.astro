@@ -1,0 +1,17 @@
+---
+import StudioLayout from "../layouts/StudioLayout.astro";
+import Breadcrumb from "../components/studio/Breadcrumb.astro";
+import { business } from "../data/business";
+---
+<StudioLayout title="Privacidade | André Nicolas" description="Saiba como os dados enviados no contato e as preferências de medição são tratados no site de André Nicolas.">
+  <div class="studio-wrap inner-hero">
+    <Breadcrumb crumbs={[{ label: "Privacidade" }]} />
+    <h1>Privacidade.</h1>
+    <p class="lead">Informações sobre o contato comercial e a medição de visitas neste site.</p>
+  </div>
+  <div class="studio-wrap studio-section policy rule-top">
+    <section><h2>Contato e orçamento</h2><p>Ao iniciar uma conversa, você escolhe o que compartilhar. Uso os dados de contato e a descrição do pedido para responder, avaliar o serviço e tratar do orçamento ou da contratação. Envie apenas informações necessárias para explicar a demanda.</p><p>O envio ocorre no seu aplicativo de e-mail ou no WhatsApp, quando oferecido. Esses canais têm as próprias políticas de privacidade.</p></section>
+    <section><h2>Hospedagem e medição</h2><p>O site é hospedado na Vercel, que pode processar dados técnicos de acesso para servir as páginas e manter a operação. Parâmetros de campanha podem acompanhar a navegação interna para identificar de onde veio uma visita.</p>{business.analyticsId ? <><p>Se você permitir a medição, o Google Analytics recebe dados de navegação, origem da campanha e cliques em canais de contato. O site usa armazenamento local para lembrar a escolha. A medição pode ler ou gravar cookies de analytics e ajuda a avaliar quais páginas levam as pessoas ao contato.</p><button class="link-control" type="button" data-privacy-open>Alterar preferências de medição</button></> : <p>A configuração atual do site deixa a medição de visitas desativada.</p>}</section>
+    <section><h2>Conservação e seus dados</h2><p>Os dados de contato são mantidos pelo período necessário para tratar a solicitação, cumprir as obrigações da contratação e atender exigências legais aplicáveis. Para pedir informações, acesso, correção ou exclusão dos seus dados, escreva para <a href={`mailto:${business.email}`}>{business.email}</a>.</p></section>
+  </div>
+</StudioLayout>

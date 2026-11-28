@@ -1,7 +1,9 @@
 ---
-import BaseLayout from "../layouts/BaseLayout.astro";
+import StudioLayout from "../layouts/StudioLayout.astro";
+import Button from "../components/studio/Button.astro";
 ---
-<BaseLayout title="Not found — André Nicolas" description="This page was not found.">
-  <main class="wrapper"><p class="eyebrow">404</p><h1 class="display">This page is not here.</h1><a class="button" href="/">Back to the casebook</a></main>
-</BaseLayout>
-<style>main { min-height:60vh; padding:10rem 0; } h1 { margin:1rem 0 2rem; font-size:clamp(3.5rem, 8vw, 7rem); }</style>
+<StudioLayout title="Página não encontrada | André Nicolas" description="O endereço solicitado não está disponível. Encontre os serviços ou entre em contato com André Nicolas." noindex>
+  <div class="studio-wrap inner-hero">
+    <p class="label">Erro 404</p><h1>Página não encontrada.</h1><p class="lead">Confira o endereço ou siga para o catálogo de serviços.</p><Button href="/servicos/">Ver serviços</Button>
+  </div>
+</StudioLayout>
