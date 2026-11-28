@@ -42,7 +42,7 @@ try {
   assert.equal((await navigate("/servicos/"))?.status(), 200);
   const servicePaths = await page.locator("a.service-entry").evaluateAll((links) => links.map((link) => new URL(link.getAttribute("href"), location.href).pathname));
   assert.equal(servicePaths.length, 7, "O lançamento tem sete serviços disponíveis");
-  const paths = ["/", "/servicos/", "/sobre/", "/contato/", "/privacidade/", ...servicePaths];
+  const paths = ["/", "/servicos/", "/sobre/", "/contato/", "/privacidade/", "/marca/", ...servicePaths];
   const links = new Set();
   const titles = new Set();
 
@@ -57,7 +57,7 @@ try {
           await page.evaluate(() => document.fonts.ready);
           await page.screenshot({ path: join(screenshots, `home-${width}.png`), fullPage: true });
         }
-        if ([390, 1440].includes(width) && ["/servicos/", "/servicos/landing-pages/", "/contato/"].includes(path)) {
+        if ([390, 1440].includes(width) && ["/servicos/", "/servicos/landing-pages/", "/contato/", "/marca/"].includes(path)) {
           const name = path.split("/").filter(Boolean).at(-1);
           await page.evaluate(() => document.fonts.ready);
           await page.screenshot({ path: join(screenshots, `${name}-${width}.png`), fullPage: true });
@@ -116,6 +116,16 @@ try {
     for (const asset of ["/favicon.svg", "/assets/servicos-social.png", "/assets/andre-nicolas.webp"]) {
       assert.ok((await context.request.get(new URL(asset, base).href)).ok(), asset);
     }
+    await navigate("/marca/");
+    const downloadLinks = page.locator("main a[download]");
+    assert.equal(await downloadLinks.count(), 4);
+    for (const link of await downloadLinks.all()) {
+      const downloading = page.waitForEvent("download");
+      await link.click();
+      const download = await downloading;
+      assert.equal(download.suggestedFilename(), await link.getAttribute("download"));
+      assert.equal(await download.failure(), null);
+    }
     const robots = await (await context.request.get(new URL("/robots.txt", base).href)).text();
     assert.match(robots, /Sitemap: https?:\/\/\S+\/sitemap-index.xml/);
     const sitemap = await (await context.request.get(new URL("/sitemap-0.xml", base).href)).text();
@@ -142,12 +152,12 @@ try {
   const email = page.locator("main a[data-track='email_clicked']");
   assert.match(decodeURIComponent(await email.getAttribute("href")), /landing page/);
   await page.locator("select").selectOption("bots-whatsapp");
-  assert.match(decodeURIComponent(await email.getAttribute("href")), /bot para organizar/);
+  assert.match(decodeURIComponent(await email.getAttribute("href")), /bot pode ajudar/);
   const whatsapp = page.locator("main a[data-track='whatsapp_clicked']");
+  assert.match(decodeURIComponent(await whatsapp.getAttribute("href")), /^https:\/\/wa.me\/\d+\?text=.*bot pode ajudar/);
+  assert.equal(await whatsapp.getAttribute("data-service"), "bots-whatsapp");
 
   if (configured) {
-    assert.match(decodeURIComponent(await whatsapp.getAttribute("href")), /^https:\/\/wa.me\/\d+\?text=.*bot para organizar/);
-    assert.equal(await whatsapp.getAttribute("data-service"), "bots-whatsapp");
     assert.ok(await page.getByText("Instagram de André Nicolas").isVisible());
     await page.getByRole("button", { name: "Recusar", exact: true }).click();
     assert.equal(googleRequests.length, 0);
@@ -181,12 +191,33 @@ try {
     await navigate("/servicos/");
     assert.equal(googleRequests.length, requestsBefore, "Consentimento retirado");
   } else {
-    assert.equal(await whatsapp.count(), 0);
+    const commercialNumber = process.env.STUDIO_TEST_WHATSAPP_NUMBER ?? "5582920014210";
+    assert.equal(new URL(await whatsapp.getAttribute("href")).pathname, `/${commercialNumber}`);
+    const footerWhatsApp = page.locator("footer a[data-track='whatsapp_clicked']");
+    assert.equal(new URL(await footerWhatsApp.getAttribute("href")).pathname, `/${commercialNumber}`);
+    const messages = new Set();
+    for (const slug of await page.locator("select option[value]:not([value=''])").evaluateAll((options) => options.map((option) => option.getAttribute("value")))) {
+      await page.locator("select").selectOption(slug);
+      const url = new URL(await whatsapp.getAttribute("href"));
+      assert.equal(url.pathname, `/${commercialNumber}`);
+      assert.equal(await whatsapp.getAttribute("data-service"), slug);
+      const message = url.searchParams.get("text");
+      assert.ok(message && !messages.has(message), `Mensagem de WhatsApp em ${slug}`);
+      const emailUrl = new URL(await email.getAttribute("href"));
+      assert.equal(emailUrl.searchParams.get("body"), message);
+      assert.equal(emailUrl.searchParams.get("subject"), `Contato — ${await page.locator("select option:checked").textContent()}`);
+      messages.add(message);
+    }
+    assert.equal(messages.size, servicePaths.length);
+    await page.locator("select").selectOption("");
+    assert.equal(await whatsapp.getAttribute("data-service"), null);
+    assert.match(new URL(await whatsapp.getAttribute("href")).searchParams.get("text"), /algo que preciso resolver/);
     assert.equal(await page.locator("[data-measurement]").count(), 0);
     const withoutScript = await browser.newContext({ javaScriptEnabled: false });
     const response = await withoutScript.newPage();
     await response.goto(new URL("/contato/", base).href);
     assert.match(await response.getByRole("link", { name: "Escrever um e-mail" }).getAttribute("href"), /^mailto:/);
+    assert.equal(new URL(await response.getByRole("link", { name: "Conversar no WhatsApp" }).getAttribute("href")).pathname, `/${commercialNumber}`);
     await withoutScript.close();
   }
 

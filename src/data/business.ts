@@ -13,14 +13,18 @@ function instagramProfile(value?: string) {
   }
 }
 
-const whatsapp = import.meta.env.PUBLIC_WHATSAPP_NUMBER?.trim();
+const whatsappOverride = import.meta.env.PUBLIC_WHATSAPP_NUMBER?.trim();
+const whatsapp = whatsappOverride && /^[1-9][0-9]{7,14}$/.test(whatsappOverride)
+  ? whatsappOverride
+  : "5582920014210";
 
 export const business = {
   name: "André Nicolas",
   email: "devandrenicolas@gmail.com",
   city: "Maceió",
   region: "Alagoas",
-  whatsapp: whatsapp && /^[1-9][0-9]{7,14}$/.test(whatsapp) ? whatsapp : undefined,
+  whatsapp,
+  whatsappLabel: `+${whatsapp}`.replace(/^\+55(\d{2})(\d{5})(\d{4})$/, "+55 $1 $2-$3"),
   instagram: instagramProfile(import.meta.env.PUBLIC_INSTAGRAM_URL),
   linkedin: "https://www.linkedin.com/in/devandrenicolas",
   github: "https://github.com/devAndreNicolas",
@@ -29,11 +33,11 @@ export const business = {
 };
 
 export function contactLinks(service?: AvailableService) {
-  const message = service?.contactMessage ?? "Olá, André! Encontrei seu site e gostaria de conversar sobre um projeto.";
+  const message = service?.contactMessage ?? "Oi, André! Encontrei seu site e queria conversar sobre algo que preciso resolver.";
+  const subject = service ? `Contato — ${service.name}` : "Contato pelo site";
   return {
-    message,
-    whatsapp: business.whatsapp ? `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(message)}` : undefined,
-    email: `mailto:${business.email}?subject=${encodeURIComponent(service ? `Orçamento — ${service.name}` : "Orçamento — serviços digitais")}&body=${encodeURIComponent(message)}`,
+    whatsapp: `https://wa.me/${business.whatsapp}?text=${encodeURIComponent(message)}`,
+    email: `mailto:${business.email}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(message)}`,
   };
 }
 

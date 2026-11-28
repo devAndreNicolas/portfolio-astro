@@ -1,0 +1,92 @@
+---
+import StudioLayout from "../layouts/StudioLayout.astro";
+import Breadcrumb from "../components/studio/Breadcrumb.astro";
+
+const assets = [
+  {
+    title: "Ícone para redes sociais",
+    format: "PNG · 1080 × 1080 px",
+    description: "Versão quadrada com fundo azul para foto de perfil no Instagram e em outras redes.",
+    href: "/assets/marca/icone-andre-nicolas-1080.png",
+    filename: "icone-andre-nicolas-1080.png",
+    downloadLabel: "Baixar PNG para redes sociais",
+  },
+  {
+    title: "Ícone compacto",
+    format: "PNG · 512 × 512 px",
+    description: "A mesma composição em um arquivo menor para avatares, documentos e apresentações.",
+    href: "/assets/marca/icone-andre-nicolas-512.png",
+    filename: "icone-andre-nicolas-512.png",
+    downloadLabel: "Baixar PNG compacto",
+  },
+  {
+    title: "Ícone transparente",
+    format: "PNG · 1080 × 1080 px",
+    description: "Símbolo azul com fundo transparente para colocar sobre fundos claros.",
+    href: "/assets/marca/icone-andre-nicolas-transparente-1080.png",
+    filename: "icone-andre-nicolas-transparente-1080.png",
+    downloadLabel: "Baixar PNG transparente",
+  },
+  {
+    title: "Ícone vetorial",
+    format: "SVG · Escalável",
+    description: "Vetor original do site para peças gráficas e materiais em tamanhos variados.",
+    href: "/favicon.svg",
+    filename: "icone-andre-nicolas.svg",
+    downloadLabel: "Baixar SVG",
+  },
+];
+---
+<StudioLayout title="Ícone da marca para download | André Nicolas" description="Baixe o ícone oficial de André Nicolas em PNG quadrado, PNG transparente ou SVG. Arquivos para Instagram, apresentações e peças gráficas.">
+  <div class="studio-wrap inner-hero">
+    <Breadcrumb crumbs={[{ label: "Marca" }]} />
+    <h1>Ícone da marca.</h1>
+    <p class="lead">Arquivos oficiais para redes sociais, apresentações e peças gráficas.</p>
+  </div>
+  <ul class="studio-wrap brand-assets" aria-label="Arquivos para download">
+    {assets.map((asset) => (
+      <li>
+        <img src={asset.href} alt="" width="112" height="112" decoding="async" />
+        <div>
+          <p class="label">{asset.format}</p>
+          <h2>{asset.title}</h2>
+          <p>{asset.description}</p>
+          <a class="text-link" href={asset.href} download={asset.filename}>{asset.downloadLabel}</a>
+        </div>
+      </li>
+    ))}
+  </ul>
+</StudioLayout>
+<style>
+  .brand-assets {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 clamp(1.5rem, 4vw, 4rem);
+    list-style: none;
+    padding: 0 0 var(--space-section);
+  }
+
+  .brand-assets li {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: clamp(.85rem, 2vw, 1.5rem);
+    align-items: start;
+    border-top: 1px solid var(--rule);
+    padding-block: 1.5rem;
+  }
+
+  .brand-assets img {
+    width: clamp(4.5rem, 12vw, 7rem);
+    height: auto;
+    background: var(--wash);
+  }
+
+  :global(.studio) .brand-assets h2 {
+    font-size: clamp(1.4rem, 2.8vw, 2rem);
+    margin-block: .3rem .45rem;
+  }
+
+  @media (max-width: 48rem) {
+    .brand-assets { grid-template-columns: 1fr; }
+  }
+</style>

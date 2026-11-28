@@ -10,12 +10,12 @@ const structuredData = [{ "@type": "ItemList", itemListElement: availableService
   "@type": "ListItem", position: index + 1, name: service.name, url: new URL(`/servicos/${service.slug}/`, origin).href,
 })) }];
 ---
-<StudioLayout title="Serviços de tecnologia em Maceió | André Nicolas" description="Conheça os serviços digitais de André Nicolas em Maceió e remotamente: sistemas sob medida, criação de sites, landing pages, automação e integrações." structuredData={structuredData}>
+<StudioLayout title="Serviços de tecnologia em Maceió | André Nicolas" description="Diagnóstico e manutenção de software, desenvolvimento sob medida, criação de sites, landing pages, automação e integrações em Maceió e remotamente." structuredData={structuredData}>
   <div class="studio-wrap inner-hero">
     <Breadcrumb crumbs={[{ label: "Serviços" }]} />
     <p class="label">Maceió, AL · Atendimento remoto</p>
     <h1>Serviços de tecnologia.</h1>
-    <p class="lead">Escolha pelo que você precisa resolver. Cada serviço explica o que pode entrar na proposta e como funciona a entrega.</p>
+    <p class="lead">Faço diagnóstico de problemas no software que você já usa, corrijo e evoluo sistemas, conecto ferramentas e desenvolvo soluções do zero.</p>
   </div>
   {groups.map((group) => <section class="studio-wrap catalog-section" aria-labelledby={group.key}>
     <h2 id={group.key}>{group.title}</h2><ServiceList services={group.services} showQuote />

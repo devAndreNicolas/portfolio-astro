@@ -3,11 +3,11 @@
 ## Antes de publicar
 
 - [ ] Confirmar o domínio na Vercel e definir `SITE_URL` em Production. Se o domínio mudar, configurar um redirecionamento permanente no domínio anterior.
-- [ ] Definir o número comercial em `PUBLIC_WHATSAPP_NUMBER` e testar o link em um celular com WhatsApp. O e-mail profissional já está configurado.
+- [ ] Testar o WhatsApp comercial configurado em um celular. Use `PUBLIC_WHATSAPP_NUMBER` apenas para trocar o número padrão.
 - [ ] Definir `PUBLIC_INSTAGRAM_URL` depois de confirmar o perfil que receberá contatos.
 - [ ] Para publicar um relato do Matheus ou de outra pessoa, registrar a autorização fora do repositório público e adicionar a versão aprovada em `src/data/testimonials.ts`.
 - [ ] Conferir títulos, descrições e a imagem de compartilhamento no endereço real. Verificar se o redirecionamento de `/about/` devolve 308 na Vercel.
-- [ ] Abrir o site numa janela privada e verificar o contato para cada serviço. Confirmar também o cenário sem WhatsApp.
+- [ ] Abrir o site numa janela privada e verificar as mensagens de WhatsApp e e-mail para cada serviço.
 - [ ] Se ativar GA4, definir `PUBLIC_GA4_ID`, revisar privacidade e desabilitar a medição otimizada, Google Signals e integrações publicitárias na propriedade. Testar aceitar, recusar e retirar a permissão. O site usa eventos explícitos de intenção e cliques.
 - [ ] Rever na operação os canais usados, a conservação de mensagens, a política de privacidade e o responsável pelo atendimento de solicitações sobre dados.
 - [ ] Conferir o resultado no preview da Vercel e rodar a auditoria no domínio de produção após a publicação.
@@ -36,9 +36,9 @@ Comece com um pequeno conjunto de grupos de anúncios e compare conversas qualif
 
 ### Bio sugerida
 
-> André Nicolas · Desenvolvimento de software  
-> Sistemas, sites e automações  
-> Maceió, AL · Remoto  
+> André Nicolas · Desenvolvimento de software<br>
+> Diagnóstico, integrações e software sob medida<br>
+> Maceió, AL · Remoto<br>
 > ↓ Serviços e orçamentos
 
 ### Três publicações para fixar

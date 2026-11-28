@@ -1,13 +1,22 @@
 ---
 interface Props {
   href: string;
-  variant?: "primary" | "outline" | "light";
+  variant?: "primary" | "outline" | "light" | "green";
+  newTab?: boolean;
   event?: "quote_requested" | "whatsapp_clicked" | "email_clicked";
   service?: string;
 }
-const { href, variant = "primary", event, service } = Astro.props;
+const { href, variant = "primary", newTab = false, event, service } = Astro.props;
 ---
-<a class:list={["studio-button", variant]} href={href} data-track={event} data-service={service}>
+<a
+  class:list={["studio-button", variant]}
+  href={href}
+  target={newTab ? "_blank" : undefined}
+  rel={newTab ? "noopener noreferrer" : undefined}
+  title={newTab ? "Abre em outra aba" : undefined}
+  data-track={event}
+  data-service={service}
+>
   <slot />
   <svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13m-5-5 5 5-5 5" stroke="currentColor" stroke-width="1.7" stroke-linecap="square"/></svg>
 </a>

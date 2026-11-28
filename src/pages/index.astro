@@ -14,18 +14,18 @@ import { testimonials } from "../data/testimonials";
 const origin = Astro.site ?? Astro.url;
 const structuredData = [{ "@type": "WebSite", name: `${business.name} · Serviços de tecnologia`, url: origin.href, inLanguage: "pt-BR", publisher: { "@id": identity(origin)["@id"] } }];
 const situations = [
-  { title: "O controle ficou espalhado.", description: "Pedidos, cadastros e aprovações vivem em planilhas e conversas. Um sistema pode reunir o fluxo e deixar claro o que está pendente.", href: "/servicos/desenvolvimento-de-sistemas/" },
-  { title: "Sua oferta precisa de um endereço.", description: "Uma página de campanha ou um site institucional apresenta seu trabalho e facilita o próximo passo de quem chegou pelo Google ou Instagram.", href: "/servicos/desenvolvimento-de-sites/" },
-  { title: "A mesma tarefa volta toda semana.", description: "Copiar informações, responder dúvidas recorrentes e enviar avisos são tarefas que podem virar fluxos automáticos.", href: "/servicos/automacao-de-processos/" },
+  { title: "Seu software está falhando?", description: "Investigo erros recorrentes, lentidão e integrações instáveis. Você entende o que está acontecendo e quais correções vale priorizar.", href: "/servicos/manutencao-de-sistemas/" },
+  { title: "Suas ferramentas precisam conversar.", description: "Conecto ferramentas de vendas, atendimento e operação para que informações circulem entre elas e a equipe consiga acompanhar falhas e exceções.", href: "/servicos/integracoes-de-sistemas/" },
+  { title: "Você precisa de um sistema próprio?", description: "Desenvolvo ferramentas internas e produtos digitais com as regras, os acessos e as integrações que a sua operação pede.", href: "/servicos/desenvolvimento-de-sistemas/" },
 ];
 ---
-<StudioLayout title="Sistemas, sites e automações em Maceió | André Nicolas" description="Desenvolvimento de sistemas, criação de sites e automação em Maceió e remotamente. Atendimento direto com André Nicolas e proposta com escopo, prazo e investimento." structuredData={structuredData}>
+<StudioLayout title="Soluções de software em Maceió | André Nicolas" description="Diagnóstico, desenvolvimento e melhoria de software em Maceió e remotamente. Integrações, automação e soluções sob medida com atendimento direto." structuredData={structuredData}>
   <section class="studio-wrap home-hero">
     <div class="hero-copy">
       <p class="label location"><span aria-hidden="true"></span>Maceió, AL · Atendimento remoto</p>
       <h1>Software que faz o trabalho <em>andar.</em></h1>
-      <p class="lead">Desenvolvo sistemas, sites e automações para organizar a operação do seu negócio, reduzir o trabalho manual e facilitar o contato de novos clientes.</p>
-      <div class="action-row"><Button href="/contato/" event="quote_requested">Solicitar orçamento</Button><a class="text-link" href="/servicos/">Explorar serviços <span aria-hidden="true">↗</span></a></div>
+      <p class="lead">Resolvo problemas de negócio com software. Faço diagnóstico, melhoro o que você já usa, conecto ferramentas e desenvolvo soluções sob medida.</p>
+      <div class="action-row"><Button href="/contato/" event="quote_requested">Solicitar orçamento</Button><a class="text-link" href="/servicos/">Ver serviços <span aria-hidden="true">↗</span></a></div>
     </div>
     <Blueprint />
   </section>
@@ -37,7 +37,7 @@ const situations = [
   </div>
 
   <section class="studio-section studio-wrap split-section situations">
-    <div><p class="label">Onde posso ajudar</p><h2>O que está travando sua rotina?</h2><p>Parto do problema que você precisa resolver para definir o que vale desenvolver.</p></div>
+    <div><p class="label">Onde posso ajudar</p><h2>Qual é o desafio hoje?</h2><p>Começo entendendo o problema e o que já funciona. A partir daí, avalio se vale ajustar uma ferramenta, integrar sistemas ou construir algo novo.</p></div>
     <div class="situation-list">
       {situations.map((item) => <article><h3><a href={item.href}>{item.title} <span aria-hidden="true">↗</span></a></h3><p>{item.description}</p></article>)}
     </div>
@@ -53,7 +53,7 @@ const situations = [
   <section class="studio-section studio-wrap" id="como-funciona">
     <p class="label">Como funciona</p>
     <h2>Da primeira conversa à entrega.</h2>
-    <p class="section-intro">O trabalho começa depois de aprovarmos a proposta. Durante o desenvolvimento, você acompanha e valida as etapas combinadas.</p>
+    <p class="section-intro">A proposta descreve o que você vai receber e como vamos validar a entrega. Se o primeiro passo for um diagnóstico, a proposta define o que será investigado.</p>
     <ol class="hiring-list">
       {hiringSteps.map(([title, description], index) => <li><span class="step-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><h3>{title}</h3><p>{description}</p></li>)}
     </ol>

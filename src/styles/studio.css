@@ -19,6 +19,8 @@
   --ink: #171717;
   --blue: #244be8;
   --blue-active: #1536be;
+  --green: #087443;
+  --green-active: #065532;
   --mineral: #dadad3;
   --wash: #edede7;
   --muted: #4c4d48;
@@ -69,6 +71,9 @@ body.studio { margin: 0; background: var(--paper); color: var(--ink); font-famil
 .studio .studio-button.outline:hover { background: var(--blue); color: var(--white); }
 .studio .studio-button.light { background: var(--paper); border-color: var(--paper); color: var(--ink); }
 .studio .studio-button.light:hover { background: var(--mineral); border-color: var(--mineral); }
+.studio .studio-button.green { background: var(--green); border-color: var(--green); color: var(--white); }
+.studio .studio-button.green:is(:hover, :active) { background: var(--green-active); border-color: var(--green-active); }
+.studio .studio-button.green:focus-visible { outline-color: var(--green); }
 .text-link, .link-control { display: inline-flex; width: fit-content; min-height: 2.75rem; align-items: center; gap: .5rem; font-weight: 650; }
 .studio .text-link, .studio .link-control { color: var(--blue); }
 .studio .text-link:hover, .studio .link-control:hover { color: var(--blue-active); }
@@ -195,6 +200,7 @@ h3 + .lined-list { margin-top: .65rem; }
 .detail-process li { display: grid; grid-template-columns: 2.4rem 1fr; gap: .5rem; padding-block: 1rem; border-bottom: 1px solid var(--rule); counter-increment: steps; }
 .detail-process li::before { content: counter(steps, decimal-leading-zero); color: var(--blue); font: 400 .91rem/1.7 var(--font-meta); }
 
+.studio .contact-heading { font-size: clamp(2.6rem, 5.4vw, 5rem); }
 .contact-picker label { display: block; margin-bottom: .35rem; font-weight: 650; }
 .contact-picker select { width: 100%; max-width: 27rem; min-height: 3rem; border: 1px solid var(--muted); border-radius: var(--radius); background: var(--paper); color: var(--ink); padding: .5rem 1rem; }
 .contact-channels .action-row { margin-top: 1rem; gap: .75rem; }
