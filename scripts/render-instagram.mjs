@@ -43,6 +43,14 @@ const highlightSymbols = {
 };
 
 function artwork({ title, body, topic, number, total, height, theme, coverSymbol, diagram }) {
+  const progress = total > 1
+    ? `<div class="rail" aria-hidden="true">${Array.from({ length: total }, (_, index) => {
+      const step = index + 1;
+      if (step === number) return '<span class="current"></span>';
+      if (step < number) return '<span class="completed"></span>';
+      return "<span></span>";
+    }).join("")}</div>`
+    : "";
   return `<!doctype html><html lang="pt-BR"><meta charset="utf-8"><style>
 @font-face { font-family: Display; src: url(${displayFont}); font-weight: 300 700; }
 @font-face { font-family: Body; src: url(${bodyFont}); font-weight: 100 900; }
@@ -69,10 +77,10 @@ header img { width: 62px; height: 62px; display: block; }
 .art { margin-block: 32px; }
 h1 { margin: 44px 0 0; max-width: 910px; font: 650 ${title.length > 50 ? 86 : title.length > 33 ? 99 : 116}px/.99 Display, sans-serif; letter-spacing: -.069em; overflow-wrap: break-word; }
 p { max-width: 780px; margin: 34px 0 0; font: 440 43px/1.26 Body, sans-serif; letter-spacing: -.025em; }
-.rail { display: flex; align-items: stretch; height: 25px; width: 100%; gap: 12px; }
-.rail span { flex: 1; border-top: 2px solid var(--rule); }
-.rail span:first-child { border-top: 8px solid var(--accent); }
-.rail span:last-child { flex: 5; }
+.rail { display: flex; align-items: start; height: 25px; width: 100%; gap: 12px; }
+.rail span { flex: 1; height: 8px; background: var(--foreground); opacity: .22; }
+.rail .completed { background: var(--accent); opacity: .52; }
+.rail .current { background: var(--accent); opacity: 1; }
 main.cover { text-align: center; }
 main.cover .art { width: 100%; display: grid; justify-items: center; }
 main.cover .stamp { width: 290px; height: 290px; display: grid; place-items: center; border: 4px solid var(--accent); color: var(--accent); font: 600 126px/1 Display, sans-serif; }
@@ -85,7 +93,7 @@ main.cover h1 { margin-top: 38px; font-size: 78px; }
 <header><div class="brand"><img src="data:image/png;base64,${mark}" alt=""><span>André Nicolas</span></div><div class="topic">${height === 1920 ? "Destaques" : "Software e negócios"}</div></header>
 <div class="art">${coverSymbol
   ? `<div class="stamp">${safe(coverSymbol)}</div>`
-  : '<div class="rail"><span></span><span></span><span></span><span></span></div>'}
+  : progress}
 <h1>${safe(title)}</h1>${body ? `<p>${safe(body)}</p>` : ""}
 ${diagram ? `<div class="diagram">${diagram.map((step) => `<span>${safe(step)}</span>`).join("<b>→</b>")}</div>` : ""}</div>
 <footer><span>${safe(topic)}</span><span>${total > 1 ? `${number} / ${total}` : "Maceió, AL"}</span></footer>

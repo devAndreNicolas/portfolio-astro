@@ -10,7 +10,7 @@ A página inicial apresenta a contratação direta de André Nicolas para resolv
 - WhatsApp comercial confirmado pelo titular e e-mail público verificado. O número pode ser substituído pela configuração de ambiente. Campanhas preservam UTMs na navegação comercial. Medição opcional e condicionada à escolha do visitante.
 - O contato aceita uma demanda sem serviço definido. Cada serviço preenche uma mensagem editável e o e-mail recebe um assunto correspondente. Os links de WhatsApp abrem em outra aba para preservar a página de orçamento. A proposta esclarece o escopo da investigação, da implementação ou de ambas.
 - A página pública `/marca/` oferece o ícone oficial em PNG quadrado, PNG com transparência e SVG. Os PNGs são exportados do vetor do favicon e ficam em `/assets/marca/`.
-- A rota `/instagram/` reúne os Destaques e as quatro semanas editoriais com prévias, PNGs para baixar e legendas copiáveis. O editorial em Markdown é a fonte dos textos. A rota fica fora da navegação comercial e do sitemap e usa `noindex`.
+- A rota `/instagram/` reúne os Destaques e as quatro semanas editoriais com prévias, PNGs para baixar e legendas copiáveis. A Apresentação é um carrossel fixado de quatro telas. Nas sequências, a barra tem um segmento por tela e destaca o avanço e a posição atual. O editorial em Markdown é a fonte dos textos. A rota fica fora da navegação comercial e do sitemap e usa `noindex`.
 
 ## Direção visual
 

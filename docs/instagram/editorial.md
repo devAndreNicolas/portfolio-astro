@@ -103,11 +103,14 @@ Stories entre os posts podem mostrar uma etapa da produção ou pedir um exemplo
 
 ### 01 Apresentação
 
-**Imagem fixada · Marca pessoal e reconhecimento**
+**Carrossel fixado · Marca pessoal e reconhecimento**
 
 **Telas**
 
-1. **Prazer, sou André.** Resolvo problemas de negócio com software. Atendimento em Maceió e remotamente.
+1. **Prazer, sou André.** Resolvo problemas de negócio com software. Atendo em Maceió e remotamente.
+2. **Quando me chamar?** Seu sistema falha, uma tarefa se repete ou você precisa criar algo para a sua operação.
+3. **Como começa?** Você me conta o que acontece hoje e o que precisa mudar. A partir daí, avalio como ajudar.
+4. **Tem algo que precisa funcionar melhor?** Conheça os serviços ou fale comigo pelo link da bio.
 
 **Legenda**
 
@@ -117,7 +120,7 @@ Stories entre os posts podem mostrar uma etapa da produção ou pedir um exemplo
 >
 > Se você tem algo que precisa funcionar melhor, me chama. Os serviços estão no link da bio.
 
-**Produção** Peça tipográfica com o símbolo da marca. A apresentação completa fica na legenda.
+**Produção** Carrossel tipográfico com quatro telas numeradas. Use azul na abertura e no convite final.
 
 ### 02 Serviços
 

@@ -159,7 +159,7 @@ try {
     const instagramAssets = await page.locator("main a[download]").evaluateAll((anchors) =>
       [...new Set(anchors.map((anchor) => anchor.getAttribute("href")))]
     );
-    assert.equal(instagramAssets.length, 74);
+    assert.equal(instagramAssets.length, 77);
     for (const asset of instagramAssets) {
       const response = await context.request.get(new URL(asset, base).href);
       assert.ok(response.ok() && response.headers()["content-type"]?.includes("image/png"), asset);
@@ -171,9 +171,15 @@ try {
     await firstPost.getByText("Legenda copiada.").waitFor();
     const clipboardCaption = await page.evaluate(() => navigator.clipboard.readText());
     assert.equal(clipboardCaption.replace(/\r\n/g, "\n"), await firstPost.locator("[data-caption]").textContent());
-    const downloadStarted = page.waitForEvent("download");
-    await firstPost.getByRole("link", { name: "Baixar imagem" }).click();
-    assert.equal(await (await downloadStarted).failure(), null);
+    const presentationFrames = await firstPost.locator(".frame-grid a[download]").all();
+    assert.equal(presentationFrames.length, 4);
+    for (const [index, link] of presentationFrames.entries()) {
+      const downloading = page.waitForEvent("download");
+      await link.click();
+      const download = await downloading;
+      assert.equal(download.suggestedFilename(), `post-01-${index + 1}.png`);
+      assert.equal(await download.failure(), null);
+    }
   }
 
   await navigate("/servicos/landing-pages/?utm_source=google&utm_medium=cpc&utm_campaign=landing_maceio");
