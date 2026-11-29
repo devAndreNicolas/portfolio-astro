@@ -1,0 +1,138 @@
+---
+import StudioLayout from "../layouts/StudioLayout.astro";
+import { instagramAsset, readInstagramEditorial } from "../data/instagram.mjs";
+import editorial from "../../docs/instagram/editorial.md?raw";
+
+const { highlights, posts } = readInstagramEditorial(editorial);
+const weeks = [...new Set(posts.map((post) => post.week))];
+---
+<StudioLayout title="Conteúdo do Instagram | André Nicolas" description="Artes dos Destaques e publicações semanais do Instagram de André Nicolas, com imagens para baixar e legendas." noindex>
+  <header class="studio-wrap inner-hero instagram-intro">
+    <h1>Conteúdo do Instagram.</h1>
+    <p class="lead">Baixe as artes dos Destaques e dos posts. As imagens dos carrosséis estão na ordem de publicação.</p>
+    <nav class="instagram-nav" aria-label="Seções do conteúdo">
+      <a href="#destaques">Destaques</a>
+      {weeks.map((week) => <a href={`#semana-${week}`}>Semana {week}</a>)}
+    </nav>
+  </header>
+
+  <section class="studio-band instagram-section" id="destaques" aria-labelledby="instagram-highlights">
+    <div class="studio-wrap">
+      <div class="instagram-section-title">
+        <h2 id="instagram-highlights">Destaques</h2>
+        <p>Capas e telas de Stories · PNG · 1080 × 1920 px</p>
+      </div>
+      <div class="highlight-grid">
+        {highlights.map((highlight) => (
+          <article class="instagram-piece">
+            <img class="story-cover" src={instagramAsset(highlight.id, "capa")} width="1080" height="1920" alt={`Capa do Destaque ${highlight.title}`} loading="lazy" decoding="async" />
+            <h3>{highlight.title}</h3>
+            <a class="text-link" href={instagramAsset(highlight.id, "capa")} download={`${highlight.id}-capa.png`}>Baixar capa</a>
+            <details>
+              <summary>Ver as {highlight.slides.length} telas</summary>
+              <ol class="frame-grid">
+                {highlight.slides.map((slide, index) => (
+                  <li>
+                    <a href={instagramAsset(highlight.id, index + 1)} download={`${highlight.id}-${index + 1}.png`}>
+                      <img src={instagramAsset(highlight.id, index + 1)} width="1080" height="1920" alt={`${slide.title} ${slide.body}`.trim()} loading="lazy" decoding="async" />
+                      <span>Baixar tela {index + 1}</span>
+                    </a>
+                    {slide.route && <p class="frame-note">Link do Story <code>{slide.route}</code></p>}
+                  </li>
+                ))}
+              </ol>
+            </details>
+          </article>
+        ))}
+      </div>
+    </div>
+  </section>
+
+  {weeks.map((week) => (
+    <section class="studio-wrap instagram-section instagram-week" id={`semana-${week}`} aria-labelledby={`instagram-week-${week}`}>
+      <div class="instagram-section-title">
+        <h2 id={`instagram-week-${week}`}>Semana {week}</h2>
+        <p>Publicações do feed · PNG · 1080 × 1350 px</p>
+      </div>
+      <div class="post-grid">
+        {posts.filter((post) => post.week === week).map((post) => (
+          <article class="instagram-piece">
+            <img class="post-cover" src={instagramAsset(post.id, 1)} width="1080" height="1350" alt={`${post.slides[0].title} ${post.slides[0].body}`.trim()} loading="lazy" decoding="async" />
+            <p class="piece-format label">{post.slides.length === 1 ? "Imagem" : `Carrossel · ${post.slides.length} telas`}{post.pinned ? " · Para fixar" : ""}</p>
+            <h3>{post.title}</h3>
+            {post.slides.length === 1 && <a class="text-link" href={instagramAsset(post.id, 1)} download={`${post.id}.png`}>Baixar imagem</a>}
+            <details>
+              <summary>{post.slides.length === 1 ? "Ver legenda" : "Ver imagens e legenda"}</summary>
+              {post.slides.length > 1 && <ol class="frame-grid">
+                {post.slides.map((slide, index) => (
+                  <li><a href={instagramAsset(post.id, index + 1)} download={`${post.id}-${index + 1}.png`}>
+                    <img src={instagramAsset(post.id, index + 1)} width="1080" height="1350" alt={`${slide.title} ${slide.body}`.trim()} loading="lazy" decoding="async" />
+                    <span>Baixar tela {index + 1}</span>
+                  </a></li>
+                ))}
+              </ol>}
+              <div class="instagram-caption" data-caption-block>
+                <h4>Legenda</h4>
+                <p data-caption>{post.caption}</p>
+                <button class="link-control" type="button" data-copy-caption hidden>Copiar legenda</button>
+                <span role="status" data-copy-status></span>
+              </div>
+            </details>
+          </article>
+        ))}
+      </div>
+    </section>
+  ))}
+</StudioLayout>
+
+<script>
+  for (const block of document.querySelectorAll<HTMLElement>("[data-caption-block]")) {
+    const button = block.querySelector<HTMLButtonElement>("[data-copy-caption]");
+    const caption = block.querySelector<HTMLElement>("[data-caption]");
+    const status = block.querySelector<HTMLElement>("[data-copy-status]");
+    if (!navigator.clipboard || !button || !caption || !status) continue;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(caption.textContent?.trim() ?? "");
+        status.textContent = "Legenda copiada.";
+      } catch {
+        status.textContent = "Selecione o texto da legenda para copiá-lo.";
+      }
+    });
+  }
+</script>
+
+<style>
+  .instagram-intro { padding-top: clamp(3rem, 7vw, 6rem); }
+  .instagram-nav { display: flex; flex-wrap: wrap; gap: .5rem 1.2rem; margin-top: 1.4rem; }
+  .instagram-nav a { display: inline-flex; align-items: center; min-height: 2.75rem; font-weight: 650; }
+  .instagram-section { padding-block: clamp(2.75rem, 6vw, 5.5rem); scroll-margin-top: 1.5rem; }
+  .instagram-section-title { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .8rem 1.5rem; margin-bottom: 1.7rem; }
+  .instagram-section-title p { color: var(--muted); }
+  .instagram-week + .instagram-week { border-top: 1px solid var(--rule); }
+  .highlight-grid, .post-grid { display: grid; align-items: start; gap: clamp(1.2rem, 2.9vw, 2.5rem); }
+  .highlight-grid { grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); }
+  .post-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .instagram-piece { min-width: 0; }
+  .instagram-piece > img { width: 100%; height: auto; background: var(--mineral); border: 1px solid var(--rule); }
+  .instagram-piece h3 { font-size: clamp(1.25rem, 2.3vw, 2rem); margin-block: .65rem; }
+  .piece-format { margin-top: .85rem; }
+  .instagram-piece details { margin-top: .65rem; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+  .instagram-piece summary { cursor: pointer; padding: .7rem 0; min-height: 2.75rem; font-weight: 650; }
+  .frame-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; list-style: none; padding: .2rem 0 .8rem; }
+  .frame-grid img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+  .frame-grid a { display: block; font-size: .86rem; }
+  .frame-grid span { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .frame-note { color: var(--muted); font-size: .78rem; overflow-wrap: anywhere; }
+  .frame-note code { font-family: var(--font-meta); }
+  .instagram-caption { padding-block: .85rem; }
+  .instagram-caption h4 { margin: 0 0 .45rem; }
+  .instagram-caption p { white-space: pre-wrap; color: var(--muted); }
+  [data-copy-status] { display: block; color: var(--muted); font-size: .86rem; }
+  @media (max-width: 52rem) { .post-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 35rem) {
+    .post-grid { grid-template-columns: 1fr; }
+    .highlight-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+</style>

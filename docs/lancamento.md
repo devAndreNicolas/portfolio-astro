@@ -34,22 +34,7 @@ Comece com um pequeno conjunto de grupos de anúncios e compare conversas qualif
 
 ## Instagram
 
-### Bio sugerida
-
-> André Nicolas · Desenvolvimento de software<br>
-> Diagnóstico, integrações e software sob medida<br>
-> Maceió, AL · Remoto<br>
-> ↓ Serviços e orçamentos
-
-### Três publicações para fixar
-
-1. Apresentação da nova fase, com um exemplo de problema que o serviço resolve.
-2. Oferta inicial, com o que pode entrar numa proposta de sistemas, sites ou automação.
-3. Como contratar, com escopo, prazos e o que a pessoa precisa contar no primeiro contato.
-
-Para as primeiras semanas, publique um exemplo ilustrativo de automação, uma comparação entre uma oferta dispersa e uma landing page clara, bastidores de um teste e um relato autorizado. Ao apresentar estudos em hardware, descreva a capacitação em andamento. Ative a divulgação comercial conforme a oferta estiver disponível.
-
-Nas redes, use papel `#F5F4EF`, grafite `#171717` e azul `#244BE8`. Prefira uma ideia por imagem, títulos em Space Grotesk e diagramas quando ajudarem a explicar um fluxo. Use fotos do próprio trabalho quando houver autorização para mostrar o material.
+O [editorial do Instagram](instagram/editorial.md) reúne a bio, a identidade visual, os Destaques, os Stories de lançamento e as publicações do primeiro mês.
 
 ## Referências
 

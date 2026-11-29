@@ -43,6 +43,7 @@ try {
   const servicePaths = await page.locator("a.service-entry").evaluateAll((links) => links.map((link) => new URL(link.getAttribute("href"), location.href).pathname));
   assert.equal(servicePaths.length, 7, "O lançamento tem sete serviços disponíveis");
   const paths = ["/", "/servicos/", "/sobre/", "/contato/", "/privacidade/", "/marca/", ...servicePaths];
+  const indexablePaths = ["/", "/servicos/", "/sobre/", "/contato/", ...servicePaths];
   const links = new Set();
   const titles = new Set();
 
@@ -96,6 +97,9 @@ try {
       assert.equal(canonical.pathname, path);
       assert.equal(await page.locator('meta[property="og:url"]').getAttribute("content"), canonical.href);
       assert.equal(new URL(await page.locator('meta[property="og:image"]').getAttribute("content")).pathname, "/assets/servicos-social.png");
+      const indexing = page.locator('meta[name="robots"]');
+      if (indexablePaths.includes(path)) assert.equal(await indexing.count(), 0, path);
+      else assert.match(await indexing.getAttribute("content"), /noindex/, path);
       JSON.parse(await page.locator('script[type="application/ld+json"]').textContent());
       await checkAccessibility(path);
       const addressLinks = await page.locator("a[href]").evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute("href")));
@@ -129,8 +133,8 @@ try {
     const robots = await (await context.request.get(new URL("/robots.txt", base).href)).text();
     assert.match(robots, /Sitemap: https?:\/\/\S+\/sitemap-index.xml/);
     const sitemap = await (await context.request.get(new URL("/sitemap-0.xml", base).href)).text();
-    assert.doesNotMatch(sitemap, /\/work\/|\/career\/|\/cv\/|\/about\/|manutencao-de-computadores/);
-    for (const path of paths) assert.ok(sitemap.includes(`${path}</loc>`), path);
+    const sitemapPaths = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc]) => new URL(loc).pathname);
+    assert.deepEqual(sitemapPaths.sort(), indexablePaths.sort());
 
     await navigate("/about/");
     await page.waitForURL("**/sobre/");
@@ -140,6 +144,36 @@ try {
     assert.equal((await context.request.get(new URL("/servicos/manutencao-de-computadores/", base).href)).status(), 404);
     assert.equal((await navigate("/pagina-que-nao-existe/"))?.status(), 404);
     assert.equal(await page.locator("h1").textContent(), "Página não encontrada.");
+
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      assert.equal((await navigate("/instagram/"))?.status(), 200);
+      await expectNoOverflow(width, "/instagram/");
+      await page.screenshot({ path: join(screenshots, `instagram-${width}.png`) });
+    }
+    assert.match(await page.locator('meta[name="robots"]').getAttribute("content"), /noindex/);
+    assert.equal(await page.locator(".highlight-grid article").count(), 5);
+    assert.equal(await page.locator(".instagram-week").count(), 4);
+    assert.equal(await page.locator(".post-grid article").count(), 12);
+    await checkAccessibility("/instagram/");
+    const instagramAssets = await page.locator("main a[download]").evaluateAll((anchors) =>
+      [...new Set(anchors.map((anchor) => anchor.getAttribute("href")))]
+    );
+    assert.equal(instagramAssets.length, 74);
+    for (const asset of instagramAssets) {
+      const response = await context.request.get(new URL(asset, base).href);
+      assert.ok(response.ok() && response.headers()["content-type"]?.includes("image/png"), asset);
+    }
+    const firstPost = page.locator(".post-grid article").first();
+    await firstPost.locator("summary").click();
+    await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+    await firstPost.getByRole("button", { name: "Copiar legenda" }).click();
+    await firstPost.getByText("Legenda copiada.").waitFor();
+    const clipboardCaption = await page.evaluate(() => navigator.clipboard.readText());
+    assert.equal(clipboardCaption.replace(/\r\n/g, "\n"), await firstPost.locator("[data-caption]").textContent());
+    const downloadStarted = page.waitForEvent("download");
+    await firstPost.getByRole("link", { name: "Baixar imagem" }).click();
+    assert.equal(await (await downloadStarted).failure(), null);
   }
 
   await navigate("/servicos/landing-pages/?utm_source=google&utm_medium=cpc&utm_campaign=landing_maceio");

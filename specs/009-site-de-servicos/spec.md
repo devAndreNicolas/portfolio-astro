@@ -6,10 +6,11 @@ A página inicial apresenta a contratação direta de André Nicolas para resolv
 
 - Astro estático e Vercel existentes. O catálogo tipado publica somente serviços disponíveis. Assistência técnica e comércio têm categorias preparadas para expansão.
 - Sete páginas de serviço, contato, privacidade e navegação comercial. `/about/` redireciona para `/sobre/`. As páginas legadas em `/work/` continuam acessíveis pelos links históricos, com exclusão do sitemap e da indexação.
-- Títulos, descrições, canônicas com barra final, imagem social e dados estruturados sem inventar estabelecimento. Biblioteca de currículos e painel operacional mantêm suas regras de indexação.
+- Títulos, descrições, canônicas com barra final, imagem social e dados estruturados sem inventar estabelecimento. O sitemap inclui início, serviços disponíveis, sobre e contato. Privacidade, marca, editorial do Instagram e páginas históricas ficam acessíveis por URL e fora do índice. A Vercel envia `X-Robots-Tag: noindex` para os arquivos do Instagram, os downloads da marca e a biblioteca de CVs.
 - WhatsApp comercial confirmado pelo titular e e-mail público verificado. O número pode ser substituído pela configuração de ambiente. Campanhas preservam UTMs na navegação comercial. Medição opcional e condicionada à escolha do visitante.
 - O contato aceita uma demanda sem serviço definido. Cada serviço preenche uma mensagem editável e o e-mail recebe um assunto correspondente. Os links de WhatsApp abrem em outra aba para preservar a página de orçamento. A proposta esclarece o escopo da investigação, da implementação ou de ambas.
 - A página pública `/marca/` oferece o ícone oficial em PNG quadrado, PNG com transparência e SVG. Os PNGs são exportados do vetor do favicon e ficam em `/assets/marca/`.
+- A rota `/instagram/` reúne os Destaques e as quatro semanas editoriais com prévias, PNGs para baixar e legendas copiáveis. O editorial em Markdown é a fonte dos textos. A rota fica fora da navegação comercial e do sitemap e usa `noindex`.
 
 ## Direção visual
 
