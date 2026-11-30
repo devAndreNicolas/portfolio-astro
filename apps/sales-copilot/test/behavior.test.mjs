@@ -5,7 +5,7 @@ import { command } from '../src/crm.mjs';
 import { database, migrate, row, transaction } from '../src/db.mjs';
 import { acceptDiscordCommand, discordSettings } from '../src/discord.mjs';
 import { businessUrl, instant, localDay } from '../src/input.mjs';
-import { createCampaign, importResearch, research, runOpenClaw } from '../src/research.mjs';
+import { createCampaign, importResearch, parseAgentJson, research, runOpenClaw } from '../src/research.mjs';
 import { interpretationText, processInterpretation, queueInterpretation } from '../src/relationship.mjs';
 import { acceptUpdate, telegramApi } from '../src/telegram.mjs';
 import { deliverOne, enqueue, queueReminders } from '../src/outbox.mjs';
@@ -42,6 +42,13 @@ test('runner interpreta o envelope JSON do OpenClaw sem passar credenciais do CR
     ...process.env, SALES_OPENCLAW_ENTRY: fileURLToPath(entry), SALES_TELEGRAM_TOKEN: 'not-for-agent'
   });
   assert.deepEqual(output, { candidates: [] });
+});
+
+test('lê o JSON mesmo quando a busca hospedada anexa os links citados', () => {
+  const json = '{"companies":[{"name":"Empresa"}]}';
+  assert.deepEqual(parseAgentJson(json + '\n\n[Empresa](https://empresa.example/) [Home \\-](https://home.example/)'),
+    { companies: [{ name: 'Empresa' }] });
+  assert.throws(() => parseAgentJson(json + '\n\nOutra resposta sem relação com as fontes.'), SyntaxError);
 });
 
 test('a análise não confirma datas ambíguas e trata possível opt-out antes de sugerir retorno', () => {

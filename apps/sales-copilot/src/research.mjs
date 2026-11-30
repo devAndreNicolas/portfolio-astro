@@ -172,7 +172,26 @@ export async function runOpenClaw(prompt, runId, env, agent = env.SALES_OPENCLAW
 }
 
 export function parseAgentJson(text) {
-  return JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1'));
+  const parse = value => JSON.parse(value.replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1'));
+  const trimmed = text.trim();
+  try {
+    return parse(trimmed);
+  } catch (error) {
+    // The hosted search can append Markdown citation links after the JSON.
+    const lines = trimmed.split(/\r?\n/);
+    const lineCount = lines.length;
+    const link = /\[(?:\\.|[^\]\\])+\]\(https?:\/\/[^\s)]+\)/gu;
+    while (lines.length) {
+      const line = lines.at(-1);
+      const remainder = line.replace(link, '');
+      if (remainder === line || remainder.replace(/^\s*[-*]\s+/, '').trim()) break;
+      lines.pop();
+    }
+    if (lines.length === lineCount) throw error;
+    while (lines.length && !lines.at(-1).trim()) lines.pop();
+    if (/^\s*(?:#{1,6}\s*)?(?:Fontes|Sources):?\s*$/iu.test(lines.at(-1) ?? '')) lines.pop();
+    return parse(lines.join('\n').trimEnd());
+  }
 }
 
 const signalPriority = { atrito: 60, mudanca: 75, demanda_publica: 90 };
