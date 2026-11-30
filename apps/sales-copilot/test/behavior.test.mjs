@@ -89,24 +89,51 @@ test('Discord confirma /prospectar antes da busca e mostra o resultado ao operad
   assert.deepEqual(steps, ['defer', 'busca', 'Uma oportunidade para revisar']);
 });
 
-test('descoberta distingue busca inconclusiva de triagem sem oportunidades', async () => {
-  const campaign = { offers_json: ['Site institucional'], max_daily_businesses: 5 };
-  const recorded = [];
+test('prospecção registra descoberta e grava o candidato válido mesmo se outro falhar', async () => {
+  const campaign = { id: 'maceio', offers_json: ['Automação de processos'], max_daily_businesses: 1 };
+  const audit = [];
+  const writtenEvidence = [];
   const query = async (sql, params) => {
     if (sql.includes('FROM campaigns')) return { rows: [campaign] };
     if (sql.includes('INSERT INTO agent_runs')) return { rows: [{ id: params[0] }] };
-    if (sql.includes('businesses_considered')) recorded.push(params.slice(1));
+    if (sql.includes('INSERT INTO organizations')) return { rows: [{ id: 'company' }] };
+    if (sql.includes('INSERT INTO opportunities')) return { rows: [{ id: 'lead' }] };
+    if (sql.includes('INSERT INTO evidence')) writtenEvidence.push(params);
+    if (sql.includes("'agent_run'")) audit.push([params[2], JSON.parse(params[3])]);
     return { rows: [] };
   };
   const pool = { query, connect: async () => ({ query, release() {} }) };
   const now = new Date('2026-11-30T20:30:00Z');
-  const run = searchReport => research(pool, 'maceio', async () => ({ candidates: [], searchReport }), now, true);
+  const stages = [];
+  const proposal = { offer: 'Automação de processos', signal: 'atrito', scope: 'Avaliar a rotina de agendamento',
+    outreach: 'A recepção precisa conciliar horários manualmente?', questions: ['Qual o volume?', 'Como é a rotina?', 'Onde há retrabalho?'],
+    objection: 'Se o volume for baixo, mantenha o fluxo atual.' };
+  const result = await research(pool, 'maceio', async (prompt, session) => {
+    stages.push(session.split('-').at(-1));
+    if (stages.length === 1) return { queries: ['agendar clínica Maceió'], companies: [
+      { name: 'Clínica A', websiteUrl: 'https://clinic-a.example/', sourceUrl: 'https://clinic-a.example/agendar',
+        observation: 'A página indica que a consulta é marcada por mensagem.' },
+      { name: 'Clínica B', websiteUrl: 'https://clinic-b.example/', sourceUrl: 'https://clinic-b.example/agendar',
+        observation: 'A página direciona pré-avaliações para a recepção.' }
+    ] };
+    assert.match(prompt, /clinic-b\.example/);
+    assert.equal(audit[0][0], 'prospect_discovered');
+    return { candidates: [{ ...proposal, id: 1, signal: 'demanda_publica', offer: 'Oferta inválida' },
+      { ...proposal, id: 2, sourceUrl: 'https://nao-e-fonte.example/' }] };
+  }, now, true);
 
-  assert.deepEqual(await run({ businessesReviewed: 0, sourcesChecked: [] }),
-    { status: 'search_inconclusive', written: [] });
-  assert.deepEqual(await run({ businessesReviewed: 3, sourcesChecked: ['https://business.example/', 'https://business.example/#about'] }),
-    { status: 'succeeded', written: [], reviewed: 3, submitted: 0 });
-  assert.deepEqual(recorded, [[0, 0], [3, 0, 1]]);
+  assert.deepEqual(stages, ['discovery', 'qualification']);
+  assert.deepEqual(result, { status: 'succeeded', written: ['lead'], reviewed: 2, submitted: 1, rejected: 1, discoveryRejected: 0 });
+  assert.equal(writtenEvidence[0][4], 'https://clinic-b.example/agendar');
+  assert.deepEqual(audit[1][1].rejected, [{ id: 1, reason: 'Oferta fora do catálogo.' }]);
+
+  let turns = 0;
+  const empty = await research(pool, 'maceio', async () => {
+    turns++;
+    return { queries: [], companies: [] };
+  }, now, true);
+  assert.deepEqual(empty, { status: 'search_inconclusive', written: [], reviewed: 0, rejected: 0 });
+  assert.equal(turns, 1);
 });
 
 const testUrl = process.env.SALES_TEST_DATABASE_URL;
