@@ -3,6 +3,7 @@ import { command, summary } from './crm.mjs';
 import { connectDiscord } from './discord.mjs';
 import { row, transaction } from './db.mjs';
 import { localDay, operationalZone } from './input.mjs';
+import { prospect } from './prospect.mjs';
 import { research, runOpenClaw } from './research.mjs';
 import { processInterpretation, queueInterpretation } from './relationship.mjs';
 import { deliverOne, enqueue, queueReminders, reminderPrefix } from './outbox.mjs';
@@ -28,6 +29,8 @@ export async function scheduleTick(pool, env, now, destination) {
   const { day } = window;
   if (window.research && env.SALES_CAMPAIGN_ID && env.SALES_OPENCLAW_ENTRY) {
     await research(pool, env.SALES_CAMPAIGN_ID, (prompt, runId) => runOpenClaw(prompt, runId, env), now);
+  } else if (window.research && env.SALES_OPENCLAW_ENTRY) {
+    await prospect(pool, env, destination, now);
   }
   if (!destination) return;
   const slots = [];
@@ -75,7 +78,8 @@ export async function runWorker(pool, settings, env, signal) {
   let nextDbCheck = 0;
   const destination = settings ? (env.SALES_CHANNEL === 'discord' ? 'owner_discord' : 'owner_telegram') : null;
   const api = destination === 'owner_discord'
-    ? await connectDiscord(pool, settings, interpret, () => { nextDbCheck = 0; })
+    ? await connectDiscord(pool, settings, interpret, () => { nextDbCheck = 0; },
+      env.SALES_OPENCLAW_ENTRY ? async () => (await prospect(pool, env)).message : null)
     : settings && telegramApi(settings);
   const botId = api?.poll ? settings.token.split(':')[0] : null;
   while (!signal.aborted) {

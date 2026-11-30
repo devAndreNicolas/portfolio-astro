@@ -103,7 +103,19 @@ Quando o terminal mostrar **Discord conectado**, use `/ajuda` e `/leads` no cana
 
 ## OpenClaw e automações
 
-Use o perfil dedicado `sales`, com gateway loopback sem canais e agentes separados para pesquisa e relacionamento. O [modelo de configuração](openclaw.example.json) habilita somente navegador no pesquisador, desabilita JavaScript arbitrário e aplica a política estrita de rede privada. O host inicial `example.com` serve para teste. Ajuste a lista de hosts à campanha e mantenha os diretórios de trabalho vazios. Teste uma página pública permitida e confira a política efetiva antes da primeira campanha. [Configuração de ferramentas](https://docs.openclaw.ai/gateway/config-tools/tool-policy) · [Segurança do navegador](https://docs.openclaw.ai/tools/browser/security)
+### Prospecção em um comando
+
+Após autorizar a conta do OpenClaw, reinicie o worker e use `/prospectar` no Discord. A campanha padrão de Maceió é criada automaticamente na primeira rodada. O agente usa o **Codex Hosted Search** do OpenClaw e pode retornar até cinco dossiês de site, landing page, sistema ou automação. O comando mostra a fila ordenada para revisão, com acesso pelo `/lead`. A prioridade combina o sinal de demanda encontrado com a aderência à oferta.
+
+```powershell
+pnpm.cmd --filter @portfolio/sales-copilot crm prospect
+```
+
+O terminal também roda a mesma busca. Com `SALES_AUTOMATIONS=1` e sem campanha personalizada selecionada, o worker executa a campanha padrão nos dias úteis e registra o resultado para o canal configurado. A pesquisa tem uma tentativa por dia. Abra as fontes do dossiê e confirme a evidência antes de aprovar. [Busca nativa do OpenClaw](https://docs.openclaw.ai/tools/web#native-codex-web-search)
+
+### Configuração e campanhas personalizadas
+
+Use o perfil dedicado `sales`, com gateway loopback sem canais e agentes separados para pesquisa e relacionamento. O [modelo de configuração](openclaw.example.json) habilita busca web e navegador no pesquisador, desabilita JavaScript arbitrário e aplica a política estrita de rede privada. O host inicial `example.com` serve para teste do navegador dedicado. Campanhas personalizadas podem usar outros hosts autorizados. A campanha padrão usa o provedor `codex` para descoberta e valida as URLs retornadas antes de gravar. [Configuração de ferramentas](https://docs.openclaw.ai/gateway/config-tools/tool-policy) · [Segurança do navegador](https://docs.openclaw.ai/tools/browser/security)
 
 Defina `SALES_OPENCLAW_ENTRY` como caminho absoluto para o executável ou entrypoint JavaScript local. O comando `crm claw` usa os diretórios e o runtime do CRM. Autorize o login pelo navegador e teste uma resposta autenticada. Configure o modelo sem fallback pago. Para usar a análise de respostas, autentique também o agente `sales-relationship` ou configure-o com a mesma credencial compartilhada. [OpenAI no OpenClaw](https://docs.openclaw.ai/providers/openai/authentication) · [CLI de agentes](https://docs.openclaw.ai/cli/agent)
 

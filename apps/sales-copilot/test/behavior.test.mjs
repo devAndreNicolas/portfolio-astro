@@ -90,25 +90,32 @@ test('Neon: pesquisa, revisão, replay, transação, restart, lembrete e opt-out
     await migrate(pool);
     campaign = await createCampaign(pool, {
       name: `Teste ${fixture}`, segment: 'Barbearias', city: 'Maceió', region: 'AL',
-      offers: ['Agendamento'], sources: ['https://example.com'], limit: 2
+      offers: ['Agendamento'], sources: ['https://example.com', 'https://www.openstreetmap.org'], limit: 2
     });
     const sample = {
-      name: `Barbearia de teste ${fixture}`, sourceUrl: `https://example.com/${fixture}`, websiteUrl: null,
-      offer: 'Agendamento', evidence: [{ claim: 'Horário exibido no diretório fictício', url: `https://example.com/${fixture}`,
+      name: `Barbearia de teste ${fixture}`, sourceUrl: 'https://www.openstreetmap.org/node/999999999999', websiteUrl: null,
+      offer: 'Agendamento', evidence: [{ claim: 'Horário exibido no diretório fictício', url: 'https://www.openstreetmap.org/node/999999999999',
         observedAt: past.toISOString(), status: 'hypothesis' }],
       scope: 'Página de agendamento', outreach: 'Posso apresentar uma página para agendamentos?',
       questions: ['Como recebem pedidos?', 'Quais os horários?', 'Quem confirma?'],
       objection: 'Prazo de revisão pode ser combinado.'
     };
     await assert.rejects(importResearch(pool, campaign.id, { candidates: [sample, { ...sample, sourceUrl: 'https://other.example.com/' }] }), /fora da lista/);
+    await assert.rejects(importResearch(pool, campaign.id, { candidates: [{ ...sample,
+      websiteUrl: 'https://www.google.com/maps', signal: 'atrito', priority: 65
+    }] }, now, null, true), /domínio institucional/);
+    await assert.rejects(importResearch(pool, campaign.id, { candidates: [{ ...sample,
+      websiteUrl: 'https://example.com/', signal: 'atrito', priority: 90
+    }] }, now, null, true), /prioridade compatível/);
     assert.equal((await row(pool, 'SELECT count(*) AS total FROM opportunities WHERE campaign_id=$1', [campaign.id])).total, '0');
     const outcome = await research(pool, campaign.id, async prompt => {
       assert.match(prompt, /Agendamento/);
-      return { candidates: [sample] };
-    }, past);
+      return { candidates: [{ ...sample, signal: 'atrito', priority: 60 }] };
+    }, past, true);
     assert.equal(outcome.status, 'succeeded');
     [id] = outcome.written;
     assert.ok(id);
+    assert.equal((await row(pool, 'SELECT priority_score FROM opportunities WHERE id=$1', [id])).priority_score, 60);
     await assert.rejects(pool.query('UPDATE opportunities SET next_action_at=NULL WHERE id=$1', [id]), { code: '23514' });
     assert.equal((await research(pool, campaign.id, () => assert.fail('não deve repetir'), past)).status, 'already_attempted');
     assert.deepEqual(await importResearch(pool, campaign.id, { candidates: [sample] }), []);

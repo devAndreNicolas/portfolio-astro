@@ -5,6 +5,7 @@ import { database, migrate, row, transaction } from './db.mjs';
 import { command } from './crm.mjs';
 import { discordSettings } from './discord.mjs';
 import { InputError, requireInput } from './input.mjs';
+import { prospect } from './prospect.mjs';
 import { createCampaign, importResearch, openClawProcess, research, runOpenClaw } from './research.mjs';
 import { telegramSettings } from './telegram.mjs';
 import { runWorker } from './worker.mjs';
@@ -24,7 +25,7 @@ const [action = 'help', ...args] = process.argv.slice(2);
 let pool;
 try {
   if (action === 'help') {
-    console.log('CRM local • help | doctor | migrate | campaign ARQUIVO | campaigns | import ID ARQUIVO | research ID | run | cmd "/ajuda" | claw');
+    console.log('CRM local • help | doctor | migrate | campaign ARQUIVO | campaigns | import ID ARQUIVO | research ID | prospect | run | cmd "/ajuda" | claw');
   } else if (action === 'claw') {
     const launcher = openClawProcess(process.env);
     const cwd = launcher.env.OPENCLAW_STATE_DIR;
@@ -52,6 +53,11 @@ try {
       const outcome = await research(pool, args[0], (prompt, id) => runOpenClaw(prompt, id, process.env));
       console.log(outcome);
       if (outcome.status !== 'succeeded') process.exitCode = 1;
+    } else if (action === 'prospect') {
+      const destination = process.env.SALES_CHANNEL === 'discord' ? 'owner_discord' : null;
+      const result = await prospect(pool, process.env, destination);
+      console.log(result.message);
+      if (!['succeeded', 'already_attempted'].includes(result.status)) process.exitCode = 1;
     } else if (action === 'cmd') {
       console.log(await transaction(pool, db => command(db, args.join(' '))));
     } else if (action === 'run') {

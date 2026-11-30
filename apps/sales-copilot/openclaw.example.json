@@ -20,12 +20,23 @@
       "authInheritance": { "agentId": "sales-research" }
     },
     "entries": {
-      "sales-research": { "tools": { "allow": ["browser"] } },
+      "sales-research": { "tools": { "allow": ["browser", "web_search"] } },
       "sales-relationship": { "tools": { "deny": ["*"] } }
     }
   },
   "tools": {
-    "allow": ["browser"],
+    "allow": ["browser", "web_search"],
+    "web": {
+      "search": {
+        "enabled": true,
+        "provider": "codex",
+        "openaiCodex": {
+          "enabled": true,
+          "mode": "live",
+          "userLocation": { "country": "BR", "city": "Maceió", "region": "Alagoas", "timezone": "America/Maceio" }
+        }
+      }
+    },
     "elevated": { "enabled": false }
   },
   "plugins": { "entries": { "browser": { "enabled": true } } },

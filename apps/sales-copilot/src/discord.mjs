@@ -30,6 +30,7 @@ const definitions = {
   descartar: ['Descartar oportunidade', id, confirm, reason],
   parar: ['Registrar pedido de não contato', id],
   resumo: ['Atividade comercial nos últimos sete dias'],
+  prospectar: ['Pesquisar e priorizar oportunidades reais de Maceió'],
   interpretar: ['Analisar um resumo com IA para revisão', id, summary]
 };
 
@@ -59,7 +60,7 @@ function isPrivateChannel(channel, settings) {
     && channel.permissionsFor(channel.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) === false;
 }
 
-export async function acceptDiscordCommand(pool, interaction, settings, interpret, now = new Date()) {
+export async function acceptDiscordCommand(pool, interaction, settings, interpret, now = new Date(), discover = null) {
   if (!interaction.isChatInputCommand() || interaction.guildId !== settings.guild ||
     interaction.channelId !== settings.channel || interaction.user.id !== settings.owner ||
     !isPrivateChannel(interaction.channel, settings)) return false;
@@ -68,7 +69,10 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let response;
   try {
-    response = await transaction(pool, async db => {
+    if (verb === 'prospectar') {
+      requireInput(discover, 'A pesquisa ainda não foi configurada neste worker.');
+      response = await discover();
+    } else response = await transaction(pool, async db => {
       const inserted = await db.query(`INSERT INTO inbox_updates (provider,external_update_id,processed_at)
         VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [`discord:${interaction.applicationId}`, interaction.id, now]);
       if (!inserted.rowCount) return 'Este comando já foi processado.';
@@ -97,12 +101,12 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
   return true;
 }
 
-export async function connectDiscord(pool, settings, interpret, wake) {
+export async function connectDiscord(pool, settings, interpret, wake, discover) {
   const client = new Client({ intents: [GatewayIntentBits.Guilds], allowedMentions: { parse: [] } });
   client.on(Events.Error, () => console.error('Falha temporária na conexão com o Discord.'));
   client.on(Events.InteractionCreate, async interaction => {
     try {
-      if (await acceptDiscordCommand(pool, interaction, settings, interpret)) wake();
+      if (await acceptDiscordCommand(pool, interaction, settings, interpret, new Date(), discover)) wake();
     } catch (error) {
       const code = Number.isInteger(error.code) ? ` (${error.code})` : '';
       console.error(`Falha ao processar um comando do Discord${code}.`);
@@ -120,7 +124,7 @@ export async function connectDiscord(pool, settings, interpret, wake) {
     requireInput(permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]),
       'Dê ao bot permissão para ver o canal e enviar mensagens.');
     const commands = Object.entries(definitions)
-      .filter(([name]) => name !== 'interpretar' || interpret)
+      .filter(([name]) => (name !== 'interpretar' || interpret) && (name !== 'prospectar' || discover))
       .map(([name, [description, ...options]]) => ({ name, description, options }));
     for (const definition of commands) await client.application.commands.create(definition, settings.guild);
     console.log('Discord conectado. Use /ajuda no canal privado.');

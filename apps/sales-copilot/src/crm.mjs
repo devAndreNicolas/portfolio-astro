@@ -127,7 +127,7 @@ async function change(db, verb, id, args, now, eventId) {
       WHERE id=$1 AND opportunity_id=$2 AND observation_status IN ('hypothesis','unknown')`, [evidenceId, id]);
     requireInput(verified.rowCount === 1, 'Informe o ID de uma evidência que você conferiu neste dossiê.');
     await db.query('UPDATE dossiers SET approved_at=$2 WHERE opportunity_id=$1', [id, now]);
-    await db.query("UPDATE opportunities SET priority_score=$2,evidence_confidence='high' WHERE id=$1", [id, score ?? null]);
+    await db.query("UPDATE opportunities SET priority_score=COALESCE($2,priority_score),evidence_confidence='high' WHERE id=$1", [id, score ?? null]);
     stage = 'ready_for_contact';
   } else {
     requireInput([...salesStages, 'ready_for_contact'].includes(lead.stage), 'Aprove o dossiê antes de registrar ações comerciais.');
