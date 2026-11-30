@@ -5,3 +5,5 @@ career/*
 !career/cvs/
 career/cvs/*
 !career/cvs/manifest.json
+apps/sales-copilot/
+docs/automated-client-prospect/

@@ -1,7 +1,8 @@
 # AI Sales Copilot — System Design v1.0
 
 **Data:** 22/11/2026  
-**Status:** arquitetura proposta; não implementada nem testada  
+**Status:** desenho original. Veja a implementação atual e a adoção do Neon no [plano de implementação](IMPLEMENTATION_PLAN.md) e no [guia de operação](../../apps/sales-copilot/README.md).
+
 **Público:** profissional solo vendendo landing pages, websites e automações para empresas brasileiras  
 **Idioma operacional:** português brasileiro; outros idiomas são extensões  
 **Fuso operacional:** `America/Maceio`  

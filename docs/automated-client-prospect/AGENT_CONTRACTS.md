@@ -1,5 +1,7 @@
 # AI Sales Copilot — Contratos dos agentes v1.0
 
+O piloto usa o contrato JSON de `apps/sales-copilot/src/research.mjs` para pesquisa, auditoria passiva e estratégia em uma única execução do OpenClaw. O CRM valida esse retorno e registra o dossiê para revisão. O operador interage com um bot dedicado do CRM.
+
 **Propósito:** especificar instruções, limites, I/O e comportamentos de recuperação. Estas são especificações de prompt, não arquivos de configuração prontos para todas as versões do OpenClaw.
 
 ## 1. Instruções globais (Standing Orders)

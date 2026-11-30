@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import test from 'node:test';
+import { command } from '../src/crm.mjs';
+import { database, migrate, row, transaction } from '../src/db.mjs';
+import { acceptDiscordCommand, discordSettings } from '../src/discord.mjs';
+import { businessUrl, instant, localDay } from '../src/input.mjs';
+import { createCampaign, importResearch, research, runOpenClaw } from '../src/research.mjs';
+import { interpretationText, processInterpretation, queueInterpretation } from '../src/relationship.mjs';
+import { acceptUpdate, telegramApi } from '../src/telegram.mjs';
+import { deliverOne, enqueue, queueReminders } from '../src/outbox.mjs';
+import { scheduleTick } from '../src/worker.mjs';
+
+test('datas precisam de calendário válido e fuso, URLs precisam de HTTPS público', () => {
+  assert.equal(instant('2026-12-05T09:00-03:00'), '2026-12-05T12:00:00.000Z');
+  assert.equal(localDay(new Date('2026-12-05T02:59:00Z')), '2026-12-04');
+  for (const value of ['sexta', '2026-12-05T09:00', '2026-02-30T09:00Z', '2026-12-05T24:00Z']) {
+    assert.throws(() => instant(value));
+  }
+  for (const url of ['https://127.0.0.1/', 'https://[::1]/', 'https://admin.local/', 'https://a.example.com:8080/', 'http://example.com/']) {
+    assert.throws(() => businessUrl(url));
+  }
+});
+
+test('bot envia apenas ao operador e saneia falhas de transporte', async () => {
+  const settings = { token: '989:token-secreto', owner: '123' };
+  const api = telegramApi(settings, async (url, init) => {
+    assert.equal(new URL(url).hostname, 'api.telegram.org');
+    assert.equal(JSON.parse(init.body).chat_id, settings.owner);
+    assert.equal(init.redirect, 'error');
+    return { json: async () => ({ ok: true, result: true }) };
+  });
+  assert.equal(await api.send('Lembrete'), true);
+  const failed = telegramApi(settings, async () => { throw new Error(settings.token); });
+  await assert.rejects(failed.poll(), { message: 'telegram_network_error' });
+});
+
+test('runner interpreta o envelope JSON do OpenClaw sem passar credenciais do CRM', async () => {
+  const entry = new URL('./fixtures/openclaw.mjs', import.meta.url);
+  const { fileURLToPath } = await import('node:url');
+  const output = await runOpenClaw('Pesquisa fictícia', randomUUID(), {
+    ...process.env, SALES_OPENCLAW_ENTRY: fileURLToPath(entry), SALES_TELEGRAM_TOKEN: 'not-for-agent'
+  });
+  assert.deepEqual(output, { candidates: [] });
+});
+
+test('a análise não confirma datas ambíguas e trata possível opt-out antes de sugerir retorno', () => {
+  const now = new Date('2026-11-30T16:00:00Z');
+  assert.match(interpretationText('lead', { optOut: true }, now), /\/parar lead/);
+  assert.match(interpretationText('lead', {
+    summary: 'Pediu retorno na sexta', draft: 'Qual horário seria melhor?', requiresDateConfirmation: true, dueAt: 'sexta'
+  }, now), /Confirme o dia e o horário/);
+});
+
+function discordInteraction(settings, overrides = {}) {
+  return {
+    isChatInputCommand: () => true,
+    guildId: settings.guild,
+    channelId: settings.channel,
+    user: { id: settings.owner },
+    channel: { type: 0, id: settings.channel, guildId: settings.guild, guild: { roles: { everyone: {} } },
+      permissionsFor: () => ({ has: () => false }) },
+    ...overrides
+  };
+}
+
+test('Discord ignora outro usuário, outro canal e canal público antes de tocar no banco', async () => {
+  const settings = discordSettings({ SALES_DISCORD_TOKEN: 'fixture', SALES_DISCORD_GUILD_ID: '100000000000000001',
+    SALES_DISCORD_CHANNEL_ID: '100000000000000002', SALES_DISCORD_OWNER_ID: '100000000000000003' });
+  assert.equal(await acceptDiscordCommand(null, discordInteraction(settings, { channelId: 'different' }), settings), false);
+  assert.equal(await acceptDiscordCommand(null, discordInteraction(settings, { user: { id: 'different' } }), settings), false);
+  const publicChannel = discordInteraction(settings);
+  publicChannel.channel.permissionsFor = () => ({ has: () => true });
+  assert.equal(await acceptDiscordCommand(null, publicChannel, settings), false);
+});
+
+const testUrl = process.env.SALES_TEST_DATABASE_URL;
+test('Neon: pesquisa, revisão, replay, transação, restart, lembrete e opt-out', { skip: !testUrl }, async () => {
+  let pool = database(testUrl);
+  const fixture = randomUUID();
+  const now = new Date();
+  const past = new Date(+now - 600_000);
+  const due = new Date(+now + 600_000).toISOString();
+  const owner = '123456';
+  const bot = fixture;
+  const commandIn = (text, when = now) => transaction(pool, db => command(db, text, when));
+  let campaign;
+  let id;
+  try {
+    await migrate(pool);
+    campaign = await createCampaign(pool, {
+      name: `Teste ${fixture}`, segment: 'Barbearias', city: 'Maceió', region: 'AL',
+      offers: ['Agendamento'], sources: ['https://example.com'], limit: 2
+    });
+    const sample = {
+      name: `Barbearia de teste ${fixture}`, sourceUrl: `https://example.com/${fixture}`, websiteUrl: null,
+      offer: 'Agendamento', evidence: [{ claim: 'Horário exibido no diretório fictício', url: `https://example.com/${fixture}`,
+        observedAt: past.toISOString(), status: 'hypothesis' }],
+      scope: 'Página de agendamento', outreach: 'Posso apresentar uma página para agendamentos?',
+      questions: ['Como recebem pedidos?', 'Quais os horários?', 'Quem confirma?'],
+      objection: 'Prazo de revisão pode ser combinado.'
+    };
+    await assert.rejects(importResearch(pool, campaign.id, { candidates: [sample, { ...sample, sourceUrl: 'https://other.example.com/' }] }), /fora da lista/);
+    assert.equal((await row(pool, 'SELECT count(*) AS total FROM opportunities WHERE campaign_id=$1', [campaign.id])).total, '0');
+    const outcome = await research(pool, campaign.id, async prompt => {
+      assert.match(prompt, /Agendamento/);
+      return { candidates: [sample] };
+    }, past);
+    assert.equal(outcome.status, 'succeeded');
+    [id] = outcome.written;
+    assert.ok(id);
+    await assert.rejects(pool.query('UPDATE opportunities SET next_action_at=NULL WHERE id=$1', [id]), { code: '23514' });
+    assert.equal((await research(pool, campaign.id, () => assert.fail('não deve repetir'), past)).status, 'already_attempted');
+    assert.deepEqual(await importResearch(pool, campaign.id, { candidates: [sample] }), []);
+    const simulatedTomorrow = new Date(+now + 86_400_000);
+    const blocked = await research(pool, campaign.id, () => { throw new Error('quota exhausted'); }, simulatedTomorrow);
+    assert.equal(blocked.status, 'quota');
+    assert.equal((await row(pool, "SELECT status FROM agent_runs WHERE campaign_id=$1 AND failure_code='quota'", [campaign.id])).status, 'blocked');
+    assert.match(await commandIn(`/lead ${id}`), /Site ainda não verificado/);
+    await assert.rejects(commandIn(`/contato ${id} ${due} Contato fictício`), /Aprove/);
+    const ev = await row(pool, 'SELECT id FROM evidence WHERE opportunity_id=$1', [id]);
+    await assert.rejects(commandIn(`/aprovar ${id} ${ev.id} 105`), /0 a 100/);
+    await commandIn(`/aprovar ${id} ${ev.id} 80`);
+    assert.match(await commandIn(`/lead ${id}`), /80\/100/);
+    const update = (updateId, text, from = Number(owner), extra = {}) => ({
+      update_id: updateId, message: { text, from: { id: from }, chat: { id: Number(owner), type: 'private' }, ...extra }
+    });
+    assert.equal(await acceptUpdate(pool, owner, bot, update(1, `/parar ${id}`, 77), now), false);
+    assert.equal(await acceptUpdate(pool, owner, bot, update(1, `/parar ${id}`, Number(owner), { forward_origin: {} }), now), true);
+    const contact = update(2, `/contato ${id} ${due} Contato fictício`);
+    assert.deepEqual((await Promise.all([acceptUpdate(pool, owner, bot, contact, now), acceptUpdate(pool, owner, bot, contact, now)])).sort(), [false, true]);
+    await acceptUpdate(pool, owner, bot, update(3, `/resposta ${id} sexta Pediu retorno`), now);
+    assert.equal((await row(pool, 'SELECT stage FROM opportunities WHERE id=$1', [id])).stage, 'contacted');
+    assert.equal((await row(pool, 'SELECT count(*) AS total FROM interactions WHERE opportunity_id=$1', [id])).total, '1');
+    assert.equal((await row(pool, "SELECT status FROM tasks WHERE opportunity_id=$1 AND kind='initial_contact'", [id])).status, 'completed');
+    assert.equal((await row(pool, 'SELECT payload_json FROM outbox WHERE dedup_key=$1', [`telegram:${bot}:3`])).payload_json.text.includes('Confirme a data'), true);
+    assert.match(await commandIn(`/resposta ${id} ${due} Pediu retorno`), /Rascunho/);
+    await assert.rejects(commandIn(`/ganho ${id} 1200`), /Confirme/);
+    const discord = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+    const discordReplies = [];
+    const discordFollowup = discordInteraction(discord, {
+      id: fixture, applicationId: fixture, commandName: 'followup',
+      options: { get: name => ({ value: { id, data: due }[name] }) },
+      deferReply: async ({ flags }) => assert.equal(flags, 64),
+      editReply: async payload => { discordReplies.push(payload); }
+    });
+    assert.equal(await acceptDiscordCommand(pool, discordFollowup, discord, null, now), true);
+    assert.equal(await acceptDiscordCommand(pool, discordFollowup, discord, null, now), true);
+    assert.match(discordReplies[0].content, /Atualizado/);
+    assert.deepEqual(discordReplies[0].allowedMentions.parse, []);
+    assert.match(discordReplies[1].content, /já foi processado/);
+    assert.equal((await row(pool, "SELECT count(*) AS total FROM audit_events WHERE entity_id=$1 AND action='followup'", [id])).total, '1');
+    const discordNotice = `Aviso do Discord ${fixture}`;
+    await enqueue(pool, 'digest', `discord-fixture:${fixture}`, discordNotice, now, { destination: 'owner_discord' });
+    const routed = [];
+    assert.equal(await deliverOne(pool, async text => { routed.push(text); }, now, 'owner_discord'), true);
+    assert.deepEqual(routed, [discordNotice]);
+    assert.equal((await row(pool, "SELECT count(*) AS total FROM outbox WHERE dedup_key LIKE $1 AND status='sent'", [`telegram:${bot}:%`])).total, '0');
+    await pool.end();
+    pool = database(testUrl);
+    assert.equal((await row(pool, 'SELECT stage FROM opportunities WHERE id=$1', [id])).stage, 'nurture');
+    const later = new Date(+now + 660_000);
+    await Promise.all([queueReminders(pool, later), queueReminders(pool, later)]);
+    assert.equal((await row(pool, `SELECT count(*) AS total FROM outbox o JOIN tasks t ON o.task_id=t.id WHERE t.opportunity_id=$1`, [id])).total, '1');
+    await deliverOne(pool, async () => { throw new Error('falha simulada'); }, later);
+    assert.ok(await row(pool, "SELECT id FROM outbox WHERE dedup_key LIKE $1 AND attempts=1 AND status='pending'", [`telegram:${bot}:%`]));
+    const sent = [];
+    for (let count = 0; count < 10 && await deliverOne(pool, async text => { sent.push(text); }, later); count++) { /* drain */ }
+    assert.equal(sent.filter(text => text.includes(`/lead ${id}`)).length, 1);
+    const monday = new Date('2060-04-05T22:00:00Z');
+    await scheduleTick(pool, {}, monday, 'owner_telegram');
+    await scheduleTick(pool, {}, monday, 'owner_telegram');
+    const schedule = await row(pool, "SELECT count(*) AS total FROM outbox WHERE dedup_key='tasks:2060-04-05'");
+    assert.equal(schedule.total, '1');
+    const interpretation = update(4, `/interpretar ${id} O cliente pediu retorno no próximo mês`);
+    assert.equal(await acceptUpdate(pool, owner, bot, interpretation, now, queueInterpretation), true);
+    assert.equal(await acceptUpdate(pool, owner, bot, interpretation, now, queueInterpretation), false);
+    const env = { SALES_OPENCLAW_ENTRY: 'simulated', SALES_RELATIONSHIP_AGENT: 'sales-relationship' };
+    assert.equal(await processInterpretation(pool, env, async (prompt, runId, config, agent) => {
+      assert.equal(agent, env.SALES_RELATIONSHIP_AGENT);
+      assert.match(prompt, /próximo mês/);
+      return { summary: 'Pediu retorno no próximo mês', draft: 'Qual dia seria melhor?', requiresDateConfirmation: true, dueAt: null };
+    }), true);
+    const interpreted = await row(pool, "SELECT status,note FROM relationship_jobs WHERE opportunity_id=$1", [id]);
+    assert.deepEqual(interpreted, { status: 'done', note: null });
+    const draft = await row(pool, "SELECT payload_json FROM outbox WHERE opportunity_id=$1 AND event_type='relationship_draft'", [id]);
+    assert.match(draft.payload_json.text, /Confirme o dia/);
+    assert.equal((await row(pool, 'SELECT stage FROM opportunities WHERE id=$1', [id])).stage, 'nurture');
+    assert.match(await commandIn(`/parar ${id}`), /não contato/);
+    assert.equal((await row(pool, "SELECT status FROM outbox WHERE opportunity_id=$1 AND event_type='relationship_draft'", [id])).status, 'failed');
+    assert.doesNotMatch(await commandIn(`/lead ${id}`), /Posso apresentar/);
+    assert.deepEqual(await importResearch(pool, campaign.id, { candidates: [sample] }), []);
+    assert.equal((await row(pool, "SELECT count(*) AS total FROM tasks WHERE opportunity_id=$1 AND status='pending'", [id])).total, '0');
+  } finally {
+    if (campaign) {
+      await transaction(pool, async db => {
+        const org = id && await row(db, 'SELECT organization_id FROM opportunities WHERE id=$1', [id]);
+        await db.query(`DELETE FROM outbox WHERE dedup_key LIKE $1 OR dedup_key='tasks:2060-04-05' OR opportunity_id=$2
+          OR task_id IN (SELECT id FROM tasks WHERE opportunity_id=$2)`, [`telegram:${bot}:%`, id ?? null]);
+        await db.query("DELETE FROM schedule_runs WHERE slot IN ('tasks:2060-04-05','digest:2060-04-05')");
+        await db.query('DELETE FROM inbox_updates WHERE provider=$1', [`telegram:${bot}`]);
+        await db.query('DELETE FROM inbox_updates WHERE provider=$1', [`discord:${fixture}`]);
+        await db.query('DELETE FROM outbox WHERE dedup_key=$1', [`discord-fixture:${fixture}`]);
+        if (org) {
+          await db.query('DELETE FROM relationship_jobs WHERE opportunity_id=$1', [id]);
+          await db.query('DELETE FROM audit_events WHERE entity_id=$1', [id]);
+          await db.query('DELETE FROM suppression_list WHERE organization_id=$1', [org.organization_id]);
+          await db.query('DELETE FROM organizations WHERE id=$1', [org.organization_id]);
+        }
+        await db.query('DELETE FROM agent_runs WHERE campaign_id=$1', [campaign.id]);
+        await db.query('DELETE FROM campaigns WHERE id=$1', [campaign.id]);
+      });
+    }
+    await pool.end();
+  }
+});

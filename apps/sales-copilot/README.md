@@ -1,0 +1,120 @@
+# AI Sales Copilot
+
+CRM de uso individual com terminal, Telegram ou Discord, worker local e Postgres no Neon. Veja o [plano de implementação](../../docs/automated-client-prospect/IMPLEMENTATION_PLAN.md).
+
+## Rodar no Windows
+
+Use Node 24.16+ e pnpm. Os comandos abaixo partem da raiz do workspace.
+
+```powershell
+pnpm install
+pnpm --filter @portfolio/sales-copilot crm doctor
+pnpm --filter @portfolio/sales-copilot crm cmd "/ajuda"
+pnpm --filter @portfolio/sales-copilot test
+```
+
+O pacote lê `.env` localmente. Configure `DATABASE_URL` para o banco `sales_copilot` na branch de operação. `doctor` mostra o banco, o usuário e a presença da migração sem imprimir credenciais. Para uma nova branch vazia, execute `crm migrate` com uma conexão de administração. Os testes externos usam `SALES_TEST_DATABASE_URL` em `.env.test`, em uma branch reservada para testes. Eles criam e removem registros fictícios e simulam chamadas ao Telegram e ao modelo.
+
+## Campanha e dossiês
+
+Crie um JSON local com `name`, `segment`, `city`, `region`, `offers` (lista de serviços confirmados), `sources` (URLs HTTPS permitidas) e `limit` (1 a 5). Cadastre os hosts exatos, inclusive variantes com `www` quando forem utilizadas.
+
+```powershell
+pnpm --filter @portfolio/sales-copilot crm campaign .local/campaign.json
+pnpm --filter @portfolio/sales-copilot crm campaigns
+pnpm --filter @portfolio/sales-copilot crm import ID .local/research.json
+pnpm --filter @portfolio/sales-copilot crm cmd "/leads"
+```
+
+O JSON de pesquisa usa o formato descrito no prompt de `src/research.mjs`. `import` permite exercitar o fluxo com dados revisados ou fictícios. A partir de `/lead ID`, abra as fontes antes de aprovar um dossiê. Registre interações com resumo mínimo. Use data e hora explícitas com fuso, como `2026-12-05T09:00-03:00`.
+
+## Telegram
+
+Crie um bot dedicado e inicie uma conversa com ele. Configure `SALES_TELEGRAM_TOKEN` e `SALES_TELEGRAM_OWNER_ID` seguindo o `.env.example`. O bot é consumido pelo worker local, portanto o token deve estar livre de webhook e de outro processo de polling. Rode um worker por bot.
+
+```powershell
+pnpm --filter @portfolio/sales-copilot crm run
+```
+
+Valide com `/ajuda` em mensagem privada e um lead de teste. O cliente comercial continua sendo atendido manualmente. As tarefas ficam no banco mesmo com o PC desligado. Ao voltar, o worker enfileira as vencidas. O envio pode repetir em uma queda entre a aceitação pelo Telegram e o registro local do sucesso. [Telegram Bot API](https://core.telegram.org/bots/api)
+
+Sem atividade, o worker consulta o Neon a cada 20 minutos. Ele antecipa a próxima consulta para vencimentos já conhecidos e reage a comandos do Telegram assim que chegam. Uma tarefa criada pelo terminal ou por outro processo durante o intervalo pode ser descoberta na próxima consulta. Esse intervalo permite que o compute suspenda entre consultas. [Limites do plano Free](https://neon.com/blog/neon-free-plan-1-gb-per-project)
+
+## Discord
+
+### Developer Portal
+
+Abra **New Application** no Developer Portal e crie **Sales Copilot** como app da sua conta. Se já criou o app, selecione-o na lista. [Discord Developer Portal](https://discord.com/developers/applications)
+
+| Aba e campo | Configuração para o Copilot |
+| --- | --- |
+| **General Information → Application ID** | Copie para usar no link de instalação abaixo. |
+| **General Information → Interactions Endpoint URL** | Vazio. O Copilot recebe comandos pelo Gateway. |
+| **General Information → Linked Roles Verification URL, Terms of Service URL e Privacy Policy URL** | Deixe vazios nesta instalação privada. Nome, ícone e descrição são opcionais depois de criar o app. |
+| **Installation → Installation Contexts** | Marque **Guild Install** e desmarque **User Install**. |
+| **Installation → Install Link** | Selecione **None** e salve **antes** de desabilitar **Public Bot**. As opções de **Default Install Settings** podem sumir ao selecionar **None**. |
+| **Bot → Token** | Clique em **Reset Token** se ainda precisa gerar ou recuperar acesso ao token. Cole o valor em `SALES_DISCORD_TOKEN`. Se já salvou um token válido, pode reutilizá-lo. Redefinir invalida o anterior. |
+| **Bot → Public Bot** | Desligado. A instalação fica restrita ao proprietário do app. |
+| **Bot → Requires OAuth2 Code Grant** | Desligado. |
+| **Bot → Privileged Gateway Intents** | **Presence Intent**, **Server Members Intent** e **Message Content Intent** desligados. |
+| **OAuth2 → Redirects e Client Secret** | Deixe a lista de redirecionamentos vazia e mantenha o Client Secret no portal. O Copilot usa o token da aba **Bot**. A **Public Key** permanece como veio. |
+| **Webhooks / Event Webhooks** | Desativados, com URL vazia e sem eventos inscritos. |
+| **App Directory, Discovery, Activities, Rich Presence, Monetization e Verification** | Mantenha os padrões. Este app é para um servidor privado e não requer publicação ou monetização. |
+
+Salve as alterações de cada aba. Se o portal mostrar **Private application cannot have a default authorization link**, confira se salvou **Install Link → None** antes de desligar **Public Bot**. [Links de instalação](https://docs.discord.com/developers/resources/application#install-links) · [Autorização de bots](https://docs.discord.com/developers/topics/oauth2#bot-authorization-flow) · [Recebimento de comandos](https://docs.discord.com/developers/interactions/receiving-and-responding#receiving-an-interaction) · [Intents do Gateway](https://docs.discord.com/developers/events/gateway#privileged-intents)
+
+### Instalar no seu servidor
+
+No Discord, crie um servidor para seu uso e um canal de texto privado `#copilot`. Substitua `SEU_APPLICATION_ID` pelo **Application ID** da aba **General Information** e abra o link no navegador com a conta proprietária do app.
+
+```text
+https://discord.com/oauth2/authorize?client_id=SEU_APPLICATION_ID&integration_type=0&scope=bot%20applications.commands&permissions=0
+```
+
+Escolha **Adicionar ao servidor** e selecione seu servidor. O link instala o app e habilita comandos. Depois, em **Editar canal → Permissões**, confirme **Ver canal** negado para `@everyone`. Adicione o bot à lista de permissões do canal e permita **Ver canal** e **Enviar mensagens**. Essas permissões ficam no canal. [Instalação de aplicativos em servidores](https://docs.discord.com/developers/quick-start/getting-started#installing-your-app)
+
+### Conectar ao Copilot
+
+Ative **Configurações de usuário → Avançado → Modo desenvolvedor**. Clique com o botão direito no ícone do servidor, no canal e no seu usuário na lista de membros para copiar cada ID. O **ID do seu usuário** autoriza seus comandos. O **Application ID** foi usado apenas no link de instalação. [Como copiar os IDs](https://support.discord.com/hc/en-us/articles/206346498-Where-can-I-find-my-User-Server-Message-ID)
+
+Preencha no `.env` do pacote, preservando a `DATABASE_URL`. Guarde o token apenas no arquivo local.
+
+```dotenv
+SALES_CHANNEL=discord
+SALES_DISCORD_TOKEN=
+SALES_DISCORD_GUILD_ID=
+SALES_DISCORD_CHANNEL_ID=
+SALES_DISCORD_OWNER_ID=
+```
+
+```powershell
+pnpm.cmd --filter @portfolio/sales-copilot crm run
+```
+
+Quando o terminal mostrar **Discord conectado**, use `/ajuda` e `/leads` no canal privado. O worker registra os comandos automaticamente no servidor selecionado. As respostas a comandos são visíveis só para quem os executou. Lembretes, rascunhos de IA e resumos agendados aparecem no próprio canal privado. O worker valida seu ID, o servidor e o canal. Para trocar de canal de atendimento do Copilot, ajuste `SALES_CHANNEL` e reinicie o worker. A fila identifica o destino de cada mensagem.
+
+| Se acontecer | Confira |
+| --- | --- |
+| O servidor não aparece no link de autorização | Abra o link com a conta proprietária do app e verifique que ela administra o servidor escolhido. |
+| O worker recusa o canal | Use um canal de texto comum. Confira os IDs, a negação de **Ver canal** para `@everyone` e a permissão de ver e enviar para o bot. |
+| Os comandos não aparecem | Aguarde **Discord conectado** no terminal e confira a instalação com o escopo `applications.commands`. No canal, selecione o comando sugerido pelo Discord ao digitar `/`. |
+| O comando aparece, mas o Discord diz que o app não respondeu | Confirme que o worker está rodando, **Interactions Endpoint URL** está vazio e o ID do operador é o seu. |
+| `/leads` retorna **Nenhuma oportunidade ativa** | O comando funcionou. O funil está vazio. |
+
+## OpenClaw e automações
+
+Use o perfil dedicado `sales`, com gateway loopback sem canais e agentes separados para pesquisa e relacionamento. O [modelo de configuração](openclaw.example.json) habilita somente navegador no pesquisador, desabilita JavaScript arbitrário e aplica a política estrita de rede privada. O host inicial `example.com` serve para teste. Ajuste a lista de hosts à campanha e mantenha os diretórios de trabalho vazios. Teste uma página pública permitida e confira a política efetiva antes da primeira campanha. [Configuração de ferramentas](https://docs.openclaw.ai/gateway/config-tools/tool-policy) · [Segurança do navegador](https://docs.openclaw.ai/tools/browser/security)
+
+Defina `SALES_OPENCLAW_ENTRY` como caminho absoluto para o executável ou entrypoint JavaScript local. O comando `crm claw` usa os diretórios e o runtime do CRM. Autorize o login pelo navegador e teste uma resposta autenticada. Configure o modelo sem fallback pago. Para usar a análise de respostas, autentique também o agente `sales-relationship` ou configure-o com a mesma credencial compartilhada. [OpenAI no OpenClaw](https://docs.openclaw.ai/providers/openai/authentication) · [CLI de agentes](https://docs.openclaw.ai/cli/agent)
+
+```powershell
+pnpm --filter @portfolio/sales-copilot crm claw config validate
+pnpm --filter @portfolio/sales-copilot crm claw models auth login --provider openai --method oauth --agent sales-research --set-default
+pnpm --filter @portfolio/sales-copilot crm claw gateway run
+# Em outro terminal
+pnpm --filter @portfolio/sales-copilot crm research ID
+```
+
+Após validar a campanha piloto, configure `SALES_CAMPAIGN_ID` e `SALES_AUTOMATIONS=1`. O worker roda pesquisa às 08h em dias úteis, dossiês às 12h30, revisão às 17h30 e resumo aos sábados às 10h (Maceió). Atrasos só são recuperados no próprio dia para esses horários. Os lembretes persistidos recuperam vencimentos anteriores. Há uma tentativa de pesquisa por campanha e dia, inclusive quando há falha de quota ou interrupção.
+
+Para habilitar análise de resumos em linguagem natural pelo Telegram ou Discord, configure um agente separado, sem acesso a ferramentas, em `SALES_RELATIONSHIP_AGENT`. Use `/interpretar` com o ID e um resumo sem dados pessoais, pois ele será encaminhado ao modelo. O bot devolve um rascunho e solicita confirmação da data ou do pedido de não contato. O operador confirma com `/resposta` ou `/parar`.

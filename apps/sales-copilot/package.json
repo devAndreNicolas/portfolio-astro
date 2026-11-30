@@ -1,0 +1,16 @@
+{
+  "name": "@portfolio/sales-copilot",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24.16.0"
+  },
+  "scripts": {
+    "crm": "node --env-file-if-exists=.env src/cli.mjs",
+    "test": "node --env-file-if-exists=.env.test --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "discord.js": "^14.28.1",
+    "pg": "^8.23.1"
+  }
+}

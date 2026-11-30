@@ -1,0 +1,203 @@
+import { randomUUID } from 'node:crypto';
+import { row } from './db.mjs';
+import { cleanText, formatDate, instant, requireInput } from './input.mjs';
+
+const terminal = ['won', 'lost', 'discarded', 'opted_out'];
+const salesStages = ['contacted', 'talking', 'nurture', 'proposal', 'negotiation', 'no_response', 'discovery'];
+const active = "o.stage NOT IN ('won','lost','discarded','opted_out')";
+const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const help = [
+  '/leads — oportunidades abertas',
+  '/lead ID — dossiê e fontes',
+  '/hoje — tarefas vencidas e próximas 24 h',
+  '/aprovar ID EVIDENCIA [NOTA] — fonte conferida, abordagem aprovada e prioridade opcional de 0 a 100',
+  '/contato ID DATA RESUMO — abordagem manual e próximo retorno',
+  '/resposta ID DATA RESUMO — retorno com data confirmada',
+  '/followup ID DATA — reagendar próxima ação',
+  '/proposta ID DATA RESUMO — registrar proposta enviada manualmente',
+  '/ganho ID confirmar VALOR — valor em reais, como 1200,00',
+  '/perdido ID confirmar MOTIVO — encerrar venda',
+  '/descartar ID confirmar MOTIVO — encerrar revisão',
+  '/parar ID — pedido de não contato',
+  '/resumo — atividade comercial dos últimos 7 dias',
+  'Formato de DATA: 2026-12-05T09:00-03:00.'
+].join('\n');
+
+export async function dueActions(db, now) {
+  return (await db.query(`SELECT t.id,t.title,t.due_at,t.opportunity_id,g.canonical_name
+    FROM tasks t JOIN opportunities o ON o.id=t.opportunity_id JOIN organizations g ON g.id=o.organization_id
+    WHERE t.status='pending' AND ${active} AND t.due_at <= $1
+    ORDER BY t.due_at,t.id LIMIT 100`, [new Date(+now + 86_400_000)])).rows;
+}
+
+export async function summary(db, now) {
+  const metrics = await row(db, `WITH period AS (SELECT $1::timestamptz AS since)
+    SELECT
+      (SELECT count(*) FROM organizations,period WHERE first_seen_at >= since) AS discovered,
+      (SELECT count(DISTINCT opportunity_id) FROM interactions,period WHERE direction='operator_to_prospect' AND occurred_at >= since) AS contacted,
+      (SELECT count(DISTINCT opportunity_id) FROM interactions,period WHERE direction='prospect_to_operator' AND occurred_at >= since) AS replied,
+      (SELECT count(*) FROM opportunities,period WHERE proposal_at >= since) AS proposals,
+      (SELECT count(*) FROM audit_events,period WHERE action='ganho' AND occurred_at >= since) AS won`, [new Date(+now - 7 * 86_400_000)]);
+  return `Últimos 7 dias\nEmpresas descobertas: ${metrics.discovered}\nOportunidades com contato manual: ${metrics.contacted}\nOportunidades com resposta: ${metrics.replied}\nPropostas registradas: ${metrics.proposals}\nNegócios ganhos: ${metrics.won}`;
+}
+
+async function leadDetails(db, id) {
+  const lead = await row(db, `SELECT o.id,o.stage,o.offer_type,o.next_action_at,o.priority_score,g.canonical_name,d.content_json,
+      EXISTS (SELECT 1 FROM suppression_list s WHERE s.organization_id=g.id) AS suppressed
+    FROM opportunities o JOIN organizations g ON g.id=o.organization_id
+    LEFT JOIN LATERAL (SELECT content_json FROM dossiers WHERE opportunity_id=o.id ORDER BY version DESC LIMIT 1) d ON TRUE
+    WHERE o.id=$1`, [id]);
+  requireInput(lead, 'Oportunidade não encontrada. Use /leads para obter o ID.');
+  const evidence = (await db.query(`SELECT id,claim,source_url,observation_status,observed_at FROM evidence
+    WHERE opportunity_id=$1 ORDER BY observed_at DESC LIMIT 5`, [id])).rows;
+  const interactions = (await db.query(`SELECT summary,occurred_at FROM interactions WHERE opportunity_id=$1
+    ORDER BY occurred_at DESC LIMIT 2`, [id])).rows;
+  const dossier = lead.content_json;
+  const showDraft = dossier && !lead.suppressed && !terminal.includes(lead.stage);
+  return [
+    `${lead.canonical_name} • ${lead.offer_type} • ${lead.stage}`,
+    lead.priority_score !== null && `Prioridade: ${lead.priority_score}/100`,
+    lead.next_action_at && `Próxima ação: ${formatDate(lead.next_action_at)}`,
+    dossier?.websiteStatus === 'not_verified' && 'Site ainda não verificado.',
+    ...evidence.map(item => `${item.observation_status} • ${item.claim}\n${item.source_url}\n${formatDate(item.observed_at)} • Evidência ${item.id}`),
+    showDraft && `Escopo sugerido: ${dossier.scope}\nRascunho para revisar: ${dossier.outreach}\nPerguntas: ${dossier.questions.join(' / ')}\nObjeção: ${dossier.objection}`,
+    ...interactions.map(item => `${formatDate(item.occurred_at)} • ${item.summary}`)
+  ].filter(Boolean).join('\n\n');
+}
+
+async function cancelTasks(db, ids) {
+  await db.query(`UPDATE tasks SET status='cancelled',updated_at=now()
+    WHERE opportunity_id=ANY($1::text[]) AND status IN ('pending','snoozed')`, [ids]);
+  await db.query(`UPDATE relationship_jobs SET status='failed',note=NULL,lease_token=NULL,lease_until=NULL
+    WHERE opportunity_id=ANY($1::text[]) AND status IN ('pending','processing')`, [ids]);
+  await db.query(`UPDATE outbox SET status='failed',last_error='superseded',payload_json='{}'::jsonb,
+    lease_token=NULL,lease_until=NULL,updated_at=now()
+    WHERE (opportunity_id=ANY($1::text[]) OR task_id IN (
+      SELECT id FROM tasks WHERE opportunity_id=ANY($1::text[]) AND status IN ('cancelled','completed')
+    )) AND status IN ('pending','processing')`, [ids]);
+}
+
+async function change(db, verb, id, args, now, eventId) {
+  const identity = await row(db, 'SELECT organization_id FROM opportunities WHERE id=$1', [id]);
+  requireInput(identity, 'Use o ID exato da oportunidade em /leads.');
+  const org = identity.organization_id;
+  await db.query('SELECT id FROM organizations WHERE id=$1 FOR UPDATE', [org]);
+  const lead = await row(db, 'SELECT stage,organization_id FROM opportunities WHERE id=$1 FOR UPDATE', [id]);
+  if (verb === 'parar') {
+    requireInput(!args, 'Use /parar ID para registrar o pedido de não contato.');
+    await db.query(`INSERT INTO suppression_list(id,organization_id,reason,created_at)
+      VALUES ($1,$2,'Pedido de não contato',$3) ON CONFLICT DO NOTHING`, [randomUUID(), org, now]);
+    const changed = await db.query(`UPDATE opportunities o SET stage='opted_out',next_action_at=NULL,review_at=NULL,
+      waiting_reason=NULL,updated_at=$2 WHERE organization_id=$1 AND ${active} RETURNING id`, [org, now]);
+    await cancelTasks(db, changed.rows.map(item => item.id));
+    await audit(db, id, verb, now);
+    return 'Pedido de não contato registrado para a empresa.';
+  }
+  requireInput(lead && !terminal.includes(lead.stage), 'A oportunidade já está encerrada.');
+  requireInput(!(await row(db, 'SELECT id FROM suppression_list WHERE organization_id=$1', [org])),
+    'A empresa tem pedido de não contato registrado.');
+
+  if (['ganho', 'perdido', 'descartar'].includes(verb)) {
+    requireInput(args.startsWith('confirmar '), `Confirme com /${verb} ID confirmar ${verb === 'ganho' ? 'VALOR' : 'MOTIVO'}.`);
+    if (verb !== 'descartar') requireInput(salesStages.includes(lead.stage), 'Registre o contato manual antes de encerrar uma negociação.');
+    const value = args.slice('confirmar '.length);
+    let cents = null;
+    if (verb === 'ganho') {
+      requireInput(/^\d{1,7}(?:[,.]\d{1,2})?$/.test(value), 'Informe o valor em reais, como 1200,00.');
+      cents = Math.round(Number(value.replace(',', '.')) * 100);
+    }
+    const status = { ganho: 'won', perdido: 'lost', descartar: 'discarded' }[verb];
+    const reason = verb === 'ganho' ? null : cleanText(value, 'o motivo', 300);
+    await db.query(`UPDATE opportunities SET stage=$2,confirmed_value_cents=$3,loss_reason=$4,
+      next_action_at=NULL,waiting_reason=NULL,review_at=NULL,updated_at=$5 WHERE id=$1`, [id, status, cents, reason, now]);
+    await cancelTasks(db, [id]);
+    await audit(db, id, verb, now);
+    return cents === null ? 'Oportunidade encerrada.' : `Negócio ganho por ${money.format(cents / 100)}.`;
+  }
+
+  let stage = lead.stage;
+  let next = now;
+  let kind = 'initial_contact';
+  let title = 'Avaliar e fazer abordagem manual';
+  if (verb === 'aprovar') {
+    requireInput(lead.stage === 'needs_review', 'A oportunidade precisa estar em revisão.');
+    const [evidenceId, score, extra] = args.split(/\s+/);
+    requireInput(!extra && (score === undefined || /^\d{1,2}$|^100$/.test(score)), 'A prioridade deve ser um inteiro de 0 a 100.');
+    const verified = await db.query(`UPDATE evidence SET observation_status='verified',confidence='high'
+      WHERE id=$1 AND opportunity_id=$2 AND observation_status IN ('hypothesis','unknown')`, [evidenceId, id]);
+    requireInput(verified.rowCount === 1, 'Informe o ID de uma evidência que você conferiu neste dossiê.');
+    await db.query('UPDATE dossiers SET approved_at=$2 WHERE opportunity_id=$1', [id, now]);
+    await db.query("UPDATE opportunities SET priority_score=$2,evidence_confidence='high' WHERE id=$1", [id, score ?? null]);
+    stage = 'ready_for_contact';
+  } else {
+    requireInput([...salesStages, 'ready_for_contact'].includes(lead.stage), 'Aprove o dossiê antes de registrar ações comerciais.');
+    if (['resposta', 'proposta'].includes(verb)) requireInput(salesStages.includes(lead.stage), 'Registre a abordagem manual primeiro.');
+    const [, date, note = ''] = /^(\S*)(?:\s+([\s\S]+))?$/.exec(args) ?? [];
+    next = instant(date);
+    requireInput(Date.parse(next) > +now, 'A próxima ação precisa estar no futuro.');
+    kind = lead.stage === 'ready_for_contact' && verb === 'followup' ? 'initial_contact' : 'follow_up';
+    title = kind === 'initial_contact' ? title : 'Retomar conversa manualmente';
+    if (verb !== 'followup') {
+      const description = cleanText(note, 'um resumo curto', 420);
+      stage = { contato: lead.stage === 'ready_for_contact' ? 'contacted' : lead.stage, resposta: 'nurture', proposta: 'proposal' }[verb];
+      await db.query(`INSERT INTO interactions (id,opportunity_id,direction,channel,summary,source_message_id,occurred_at,created_at)
+        VALUES ($1,$2,$3,'whatsapp_manual',$4,$5,$6,$6)`,
+      [randomUUID(), id, verb === 'resposta' ? 'prospect_to_operator' : 'operator_to_prospect', description, eventId, now]);
+      await db.query(`UPDATE opportunities SET last_interaction_at=$2,
+        last_human_contact_at=CASE WHEN $3 THEN $2 ELSE last_human_contact_at END,
+        proposal_at=CASE WHEN $4 THEN $2 ELSE proposal_at END WHERE id=$1`,
+      [id, now, verb !== 'resposta', verb === 'proposta']);
+    }
+  }
+  const completedKinds = { aprovar: ['review'], contato: ['initial_contact', 'follow_up'], proposta: ['proposal'] }[verb];
+  if (completedKinds) {
+    await db.query(`UPDATE tasks SET status='completed',completed_at=$3,updated_at=$3
+      WHERE opportunity_id=$1 AND kind=ANY($2::text[]) AND status='pending'`, [id, completedKinds, now]);
+  }
+  await cancelTasks(db, [id]);
+  const task = randomUUID();
+  await db.query(`INSERT INTO tasks(id,opportunity_id,title,kind,due_at,idempotency_key,created_at,updated_at)
+    VALUES ($1,$2,$3,$4,$5,$1,$6,$6)`, [task, id, title, kind, next, now]);
+  await db.query(`UPDATE opportunities SET stage=$2,next_action_at=$3,waiting_reason=NULL,review_at=NULL,
+    updated_at=$4 WHERE id=$1`, [id, stage, next, now]);
+  await audit(db, id, verb, now);
+  const suggestion = verb === 'resposta' ? '\nRascunho para adaptar: Obrigado pelo retorno. Posso retomar nossa conversa na data combinada.' : '';
+  return `Atualizado. ${title} em ${formatDate(next)} (Maceió).${suggestion}`;
+}
+
+async function audit(db, id, action, now) {
+  await db.query(`INSERT INTO audit_events(id,entity_type,entity_id,action,actor_type,occurred_at)
+    VALUES ($1,'opportunity',$2,$3,'owner',$4)`, [randomUUID(), id, action, now]);
+}
+
+export async function command(db, text, now = new Date(), eventId = null) {
+  const [, verb, id = '', args = ''] = /^\/([a-z]+)(?:@\w+)?(?:\s+(\S+))?(?:\s+([\s\S]+))?$/i.exec(text.trim()) ?? [];
+  switch (verb?.toLowerCase()) {
+    case 'start':
+    case 'ajuda': return help;
+    case 'lead': return leadDetails(db, id);
+    case 'resumo': return summary(db, now);
+    case 'hoje': {
+      const tasks = await dueActions(db, now);
+      return tasks.length ? tasks.slice(0, 12).map(task =>
+        `${formatDate(task.due_at)} • ${task.canonical_name} • ${task.title}\n${task.opportunity_id}`).join('\n') : 'Nenhuma tarefa nas próximas 24 h.';
+    }
+    case 'leads': {
+      const { rows } = await db.query(`SELECT o.id,o.stage,g.canonical_name,o.offer_type FROM opportunities o
+        JOIN organizations g ON g.id=o.organization_id WHERE ${active}
+        ORDER BY o.priority_score DESC NULLS LAST,o.next_action_at NULLS LAST LIMIT 15`);
+      return rows.map(lead => `${lead.canonical_name} • ${lead.stage} • ${lead.offer_type}\n${lead.id}`).join('\n') || 'Nenhuma oportunidade ativa.';
+    }
+    case 'aprovar':
+    case 'contato':
+    case 'resposta':
+    case 'followup':
+    case 'proposta':
+    case 'ganho':
+    case 'perdido':
+    case 'descartar':
+    case 'parar':
+      return change(db, verb.toLowerCase(), id, args.trim(), now, eventId);
+    default: return 'Identifique a oportunidade pelo ID e use um comando explícito. Consulte /ajuda.';
+  }
+}

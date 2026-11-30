@@ -1,4 +1,5 @@
--- AI Sales Copilot — referência inicial de schema SQLite
+-- AI Sales Copilot — referência histórica do desenho SQLite.
+-- A migração Postgres executável fica em apps/sales-copilot/migrations.
 -- Todos os horários persistidos em UTC ISO 8601: YYYY-MM-DDTHH:MM:SS.sssZ.
 -- Aplicar PRAGMA foreign_keys=ON a cada conexão e WAL na inicialização.
 -- As transições de estado e as confirmações de usuário são validadas na API CRM.
