@@ -5,6 +5,7 @@ import { command } from '../src/crm.mjs';
 import { database, migrate, row, transaction } from '../src/db.mjs';
 import { acceptDiscordCommand, discordSettings } from '../src/discord.mjs';
 import { businessUrl, instant, localDay } from '../src/input.mjs';
+import { prospect } from '../src/prospect.mjs';
 import { createCampaign, importResearch, parseAgentJson, research, runOpenClaw } from '../src/research.mjs';
 import { interpretationText, processInterpretation, queueInterpretation } from '../src/relationship.mjs';
 import { acceptUpdate, telegramApi } from '../src/telegram.mjs';
@@ -187,6 +188,39 @@ test('/leads informa quando há outras páginas no funil', async () => {
   const message = await command(db, '/leads 2');
   assert.match(message, /\/leads pagina:3/);
   assert.doesNotMatch(message, /lead-15/);
+});
+
+test('campanha padrão descobre 48 negócios em quatro lotes e grava até 24 dossiês', async () => {
+  const campaign = { id: 'prospect-maceio-al', city: 'Maceió', region: 'AL',
+    offers_json: ['Site institucional'], max_daily_businesses: 5 };
+  let organizations = 0;
+  const query = async (sql, params) => {
+    if (sql.startsWith('UPDATE campaigns')) campaign.max_daily_businesses = params[1];
+    if (sql.includes('FROM campaigns')) return { rows: [campaign] };
+    if (sql.includes('INSERT INTO agent_runs')) return { rows: [{ id: params[0] }] };
+    if (sql.includes('INSERT INTO organizations')) return { rows: [{ id: `org-${++organizations}` }] };
+    if (sql.includes('INSERT INTO opportunities')) return { rows: [{ id: `lead-${organizations}` }] };
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  let turns = 0;
+  const gateway = { ready: async () => {}, complete: async (prompt, session) => {
+    turns++;
+    if (session.endsWith('-discovery')) return { companies: Array.from({ length: 12 }, (_, index) => {
+      const key = `${session}-${index}`;
+      const site = `https://${key}.example/`;
+      return { name: key, websiteUrl: site, sourceUrl: site, observation: 'A página descreve a solicitação manual de orçamento.' };
+    }) };
+    const data = JSON.parse(prompt.split('\nDados: ')[1].split('\n')[0]);
+    return { candidates: data.companies.map(company => ({ id: company.id, offer: 'Site institucional', signal: 'atrito',
+      scope: 'Avaliar página de orçamento', outreach: 'Como vocês recebem orçamentos?',
+      questions: ['Qual o volume?', 'Qual o prazo?', 'Como organizam os pedidos?'], objection: 'Compare o fluxo antes de investir.' })) };
+  } };
+  const result = await prospect(pool, gateway, null, true);
+  assert.equal(turns, 8);
+  assert.equal(result.reviewed, 48);
+  assert.equal(result.submitted, 24);
+  assert.equal(result.written.length, 24);
 });
 
 const testUrl = process.env.SALES_TEST_DATABASE_URL;
