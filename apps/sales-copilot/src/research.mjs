@@ -32,7 +32,6 @@ const thirdParty = /(^|\.)(google\.[a-z.]+|maps\.app\.goo\.gl|googleusercontent\
 function openWebSource(url, officialDomain) {
   const hostname = url.hostname.replace(/^www\./, '');
   if (hostname === 'openstreetmap.org') return /^\/(node|way|relation)\/\d+\/?$/.test(url.pathname);
-  if (!officialDomain && thirdParty.test(hostname)) return false;
   return hostname === officialDomain;
 }
 
