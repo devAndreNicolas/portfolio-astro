@@ -1,5 +1,11 @@
 {
-  "gateway": { "mode": "local", "bind": "loopback", "port": 19181, "auth": { "mode": "token" } },
+  "gateway": {
+    "mode": "local",
+    "bind": "loopback",
+    "port": 19181,
+    "auth": { "mode": "token" },
+    "http": { "endpoints": { "chatCompletions": { "enabled": true } } }
+  },
   "browser": {
     "enabled": true,
     "defaultProfile": "openclaw",
@@ -15,6 +21,7 @@
     "ownership": "explicit",
     "defaults": {
       "skipBootstrap": true,
+      "timeoutSeconds": 90,
       "userTimezone": "America/Maceio",
       "systemAgent": { "agentId": "sales-research" },
       "authInheritance": { "agentId": "sales-research" }

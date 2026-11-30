@@ -3,8 +3,9 @@ import { command, summary } from './crm.mjs';
 import { connectDiscord } from './discord.mjs';
 import { row, transaction } from './db.mjs';
 import { localDay, operationalZone } from './input.mjs';
+import { createOpenClawGateway } from './openclaw-gateway.mjs';
 import { prospect } from './prospect.mjs';
-import { research, runOpenClaw } from './research.mjs';
+import { research } from './research.mjs';
 import { processInterpretation, queueInterpretation } from './relationship.mjs';
 import { deliverOne, enqueue, queueReminders, reminderPrefix } from './outbox.mjs';
 import { acceptUpdate, telegramApi } from './telegram.mjs';
@@ -24,13 +25,20 @@ function scheduleWindow(now) {
   };
 }
 
-export async function scheduleTick(pool, env, now, destination) {
+export async function scheduleTick(pool, env, now, destination, gateway = null) {
   const window = scheduleWindow(now);
   const { day } = window;
-  if (window.research && env.SALES_CAMPAIGN_ID && env.SALES_OPENCLAW_ENTRY) {
-    await research(pool, env.SALES_CAMPAIGN_ID, (prompt, runId) => runOpenClaw(prompt, runId, env), now);
-  } else if (window.research && env.SALES_OPENCLAW_ENTRY) {
-    await prospect(pool, env, destination, now);
+  if (window.research && gateway) {
+    try {
+      if (env.SALES_CAMPAIGN_ID) {
+        await gateway.ready();
+        await research(pool, env.SALES_CAMPAIGN_ID, gateway.complete);
+      } else {
+        await prospect(pool, gateway, destination);
+      }
+    } catch (error) {
+      console.error(error.message);
+    }
   }
   if (!destination) return;
   const slots = [];
@@ -67,7 +75,8 @@ async function nextMaintenance(pool, now, destination) {
 }
 
 export async function runWorker(pool, settings, env, signal) {
-  const interpretationEnabled = env.SALES_OPENCLAW_ENTRY && env.SALES_RELATIONSHIP_AGENT
+  const gateway = env.SALES_OPENCLAW_ENTRY ? createOpenClawGateway(env) : null;
+  const interpretationEnabled = gateway && env.SALES_RELATIONSHIP_AGENT
     && env.SALES_RELATIONSHIP_AGENT !== (env.SALES_OPENCLAW_AGENT || 'sales-research');
   const interpret = interpretationEnabled ? queueInterpretation : null;
   let offset;
@@ -79,15 +88,17 @@ export async function runWorker(pool, settings, env, signal) {
   const destination = settings ? (env.SALES_CHANNEL === 'discord' ? 'owner_discord' : 'owner_telegram') : null;
   const api = destination === 'owner_discord'
     ? await connectDiscord(pool, settings, interpret, () => { nextDbCheck = 0; },
-      env.SALES_OPENCLAW_ENTRY ? async () => (await prospect(pool, env)).message : null)
+      gateway ? async () => (await prospect(pool, gateway, null, true)).message : null)
     : settings && telegramApi(settings);
   const botId = api?.poll ? settings.token.split(':')[0] : null;
+  const warmup = gateway?.ready().then(() => console.log('Gateway OpenClaw pronto.'))
+    .catch(error => { if (!signal.aborted) console.error(error.message); });
   while (!signal.aborted) {
     try {
       const now = new Date();
       const window = JSON.stringify(scheduleWindow(now));
       if (env.SALES_AUTOMATIONS === '1' && !scheduled && lastWindow !== window && +now >= scheduleRetryAt) {
-        scheduled = scheduleTick(pool, env, now, destination)
+        scheduled = scheduleTick(pool, env, now, destination, gateway)
           .then(() => { lastWindow = window; nextDbCheck = 0; })
           .catch(() => {
             scheduleRetryAt = Date.now() + 60_000;
@@ -102,7 +113,8 @@ export async function runWorker(pool, settings, env, signal) {
           }
           nextDbCheck = await nextMaintenance(pool, new Date(), destination);
           if (interpretationEnabled && !interpretation) {
-            interpretation = processInterpretation(pool, env, undefined, new Date(), destination)
+            interpretation = gateway.ready(env.SALES_RELATIONSHIP_AGENT)
+              .then(() => processInterpretation(pool, env, gateway.complete, new Date(), destination))
               .then(processed => { if (processed) nextDbCheck = 0; })
               .catch(() => console.error('Falha temporária na análise de respostas.'))
               .finally(() => { interpretation = undefined; });
@@ -125,7 +137,9 @@ export async function runWorker(pool, settings, env, signal) {
       await sleep(10_000, null, { signal }).catch(() => {});
     }
   }
+  gateway?.close();
   await api?.close?.();
+  await warmup;
   await scheduled;
   await interpretation;
 }

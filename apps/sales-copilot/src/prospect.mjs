@@ -1,7 +1,7 @@
 import { enqueue } from './outbox.mjs';
 import { row } from './db.mjs';
-import { localDay, requireInput } from './input.mjs';
-import { createCampaign, research, runOpenClaw } from './research.mjs';
+import { localDay } from './input.mjs';
+import { createCampaign, research } from './research.mjs';
 
 const campaignId = 'prospect-maceio-al';
 const region = {
@@ -14,12 +14,13 @@ const region = {
   limit: 5
 };
 
-export async function prospect(pool, env, destination = null, now = new Date()) {
-  requireInput(env.SALES_OPENCLAW_ENTRY, 'Configure a instalação local do OpenClaw para pesquisar.');
+export async function prospect(pool, gateway, destination = null, retry = false) {
+  await gateway.ready();
+  const now = new Date();
   if (!(await row(pool, 'SELECT id FROM campaigns WHERE id=$1', [campaignId]))) {
     await createCampaign(pool, region, campaignId);
   }
-  const result = await research(pool, campaignId, (prompt, id) => runOpenClaw(prompt, id, env), now, true);
+  const result = await research(pool, campaignId, gateway.complete, now, true, retry);
   let message;
   if (result.status === 'succeeded') {
     const { rows } = await pool.query(`SELECT o.id,o.offer_type,o.priority_score,g.canonical_name
@@ -34,6 +35,11 @@ export async function prospect(pool, env, destination = null, now = new Date()) 
       already_attempted: 'A rodada de Maceió já foi solicitada hoje. Veja o funil em /leads.',
       quota: 'A pesquisa parou por limite de uso do OpenClaw. O funil continua disponível em /leads.',
       invalid_response: 'A resposta da pesquisa não passou na validação de fontes e sinais. Nenhum dossiê foi gravado nesta rodada.',
+      provider_timeout: 'A busca ultrapassou o prazo de resposta do modelo e foi cancelada.',
+      provider_auth: 'O Gateway está pronto, mas o provedor recusou a autenticação do modelo.',
+      provider_cancelled: 'A pesquisa foi cancelada antes de gravar dossiês.',
+      provider_http_error: 'O Gateway recusou a execução da pesquisa. Consulte copilot-gateway.log.',
+      gateway_transport: 'A conexão com o Gateway caiu durante a pesquisa. Consulte copilot-gateway.log.',
       provider_failure: 'O OpenClaw não concluiu a pesquisa. Confira o login do agente e a disponibilidade da busca.'
     };
     message = messages[result.status];

@@ -105,25 +105,32 @@ Quando o terminal mostrar **Discord conectado**, use `/ajuda` e `/leads` no cana
 
 ### Prospecção em um comando
 
-Após autorizar a conta do OpenClaw, reinicie o worker e use `/prospectar` no Discord. A campanha padrão de Maceió é criada automaticamente na primeira rodada. O agente usa o **Codex Hosted Search** do OpenClaw e pode retornar até cinco dossiês de site, landing page, sistema ou automação. O comando mostra a fila ordenada para revisão, com acesso pelo `/lead`. A prioridade combina o sinal de demanda encontrado com a aderência à oferta.
+Para atualizar um perfil local criado antes da integração com o Gateway HTTP, aplique a configuração uma vez, na raiz do workspace. O patch preserva o login OAuth, o token do Gateway e o modelo selecionado.
+
+```powershell
+$patch = (Resolve-Path 'apps/sales-copilot/openclaw-gateway.patch.json').Path
+pnpm.cmd --filter @portfolio/sales-copilot crm claw config patch --file $patch
+```
+
+Após autorizar a conta do OpenClaw, inicie `crm run`. O worker deixa o Discord disponível e prepara o Gateway em segundo plano. Quando o terminal mostrar **Gateway OpenClaw pronto**, use `/prospectar` no Discord. A campanha padrão de Maceió é criada automaticamente na primeira rodada. O agente usa o **Codex Hosted Search** e pode retornar até cinco dossiês de site, landing page, sistema ou automação. A fila fica em `/leads`, com acesso aos dossiês pelo `/lead`. A prioridade combina o sinal de demanda com a aderência à oferta.
 
 ```powershell
 pnpm.cmd --filter @portfolio/sales-copilot crm prospect
 ```
 
-O terminal também roda a mesma busca. Com `SALES_AUTOMATIONS=1` e sem campanha personalizada selecionada, o worker executa a campanha padrão nos dias úteis e registra o resultado para o canal configurado. Há uma rodada por dia, com uma nova tentativa disponível se a primeira falhar por erro técnico. Abra as fontes do dossiê e confirme a evidência antes de aprovar. [Busca nativa do OpenClaw](https://docs.openclaw.ai/tools/web#native-codex-web-search)
+O terminal também roda a mesma busca. Com `SALES_AUTOMATIONS=1` e sem campanha personalizada selecionada, o worker executa a campanha padrão nos dias úteis e registra o resultado para o canal configurado. O limite é uma rodada por dia. O comando manual aceita uma tentativa adicional após falhas técnicas legadas. Abra as fontes do dossiê e confirme a evidência antes de aprovar. [Busca nativa do OpenClaw](https://docs.openclaw.ai/tools/web#native-codex-web-search)
+
+A checagem de prontidão tem prazo de três minutos e usa apenas `/readyz` e `/v1/models`. A chamada de pesquisa começa depois dessa checagem e tem prazo de 90 segundos no Gateway, com limite de 105 segundos no cliente. O Gateway responde em loopback e exige o token do perfil. O log de inicialização fica em `copilot-gateway.log` no diretório local do OpenClaw. [API local do Gateway](https://docs.openclaw.ai/gateway/openai-http-api)
 
 ### Configuração e campanhas personalizadas
 
 Use o perfil dedicado `sales`, com gateway loopback sem canais e agentes separados para pesquisa e relacionamento. O [modelo de configuração](openclaw.example.json) habilita busca web e navegador no pesquisador, desabilita JavaScript arbitrário e aplica a política estrita de rede privada. O host inicial `example.com` serve para teste do navegador dedicado. Campanhas personalizadas podem usar outros hosts autorizados. A campanha padrão usa o provedor `codex` para descoberta e valida as URLs retornadas antes de gravar. [Configuração de ferramentas](https://docs.openclaw.ai/gateway/config-tools/tool-policy) · [Segurança do navegador](https://docs.openclaw.ai/tools/browser/security)
 
-Defina `SALES_OPENCLAW_ENTRY` como caminho absoluto para o executável ou entrypoint JavaScript local. O comando `crm claw` usa os diretórios e o runtime do CRM. Autorize o login pelo navegador e teste uma resposta autenticada. Configure o modelo sem fallback pago. Para usar a análise de respostas, autentique também o agente `sales-relationship` ou configure-o com a mesma credencial compartilhada. [OpenAI no OpenClaw](https://docs.openclaw.ai/providers/openai/authentication) · [CLI de agentes](https://docs.openclaw.ai/cli/agent)
+Defina `SALES_OPENCLAW_ENTRY` como caminho absoluto para o executável ou entrypoint JavaScript local. Em uma instalação nova, instale o plugin oficial `@openclaw/codex` na versão do OpenClaw antes de selecionar o provedor `codex`. O comando `crm claw` usa o perfil local do CRM. Autorize o login pelo navegador e teste uma resposta autenticada. Use o modelo da assinatura compatível com busca e configure o modelo sem fallback pago. A configuração de exemplo compartilha a credencial de `sales-research` com `sales-relationship`. [OpenAI no OpenClaw](https://docs.openclaw.ai/providers/openai/authentication) · [CLI de agentes](https://docs.openclaw.ai/cli/agent)
 
 ```powershell
 pnpm --filter @portfolio/sales-copilot crm claw config validate
 pnpm --filter @portfolio/sales-copilot crm claw models auth login --provider openai --method oauth --agent sales-research --set-default
-pnpm --filter @portfolio/sales-copilot crm claw gateway run
-# Em outro terminal
 pnpm --filter @portfolio/sales-copilot crm research ID
 ```
 

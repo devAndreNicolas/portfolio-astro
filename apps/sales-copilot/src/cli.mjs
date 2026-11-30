@@ -5,8 +5,9 @@ import { database, migrate, row, transaction } from './db.mjs';
 import { command } from './crm.mjs';
 import { discordSettings } from './discord.mjs';
 import { InputError, requireInput } from './input.mjs';
+import { createOpenClawGateway } from './openclaw-gateway.mjs';
 import { prospect } from './prospect.mjs';
-import { createCampaign, importResearch, openClawProcess, research, runOpenClaw } from './research.mjs';
+import { createCampaign, importResearch, openClawProcess, research } from './research.mjs';
 import { telegramSettings } from './telegram.mjs';
 import { runWorker } from './worker.mjs';
 
@@ -48,16 +49,24 @@ try {
       console.table((await pool.query('SELECT id,name,segment,city,is_active FROM campaigns ORDER BY created_at DESC')).rows);
     } else if (action === 'import') {
       console.log(await importResearch(pool, args[0], await readJson(args[1])));
-    } else if (action === 'research') {
-      requireInput(process.env.SALES_OPENCLAW_ENTRY, 'Configure SALES_OPENCLAW_ENTRY antes de iniciar uma pesquisa.');
-      const outcome = await research(pool, args[0], (prompt, id) => runOpenClaw(prompt, id, process.env));
-      console.log(outcome);
-      if (outcome.status !== 'succeeded') process.exitCode = 1;
-    } else if (action === 'prospect') {
-      const destination = process.env.SALES_CHANNEL === 'discord' ? 'owner_discord' : null;
-      const result = await prospect(pool, process.env, destination);
-      console.log(result.message);
-      if (!['succeeded', 'already_attempted'].includes(result.status)) process.exitCode = 1;
+    } else if (action === 'research' || action === 'prospect') {
+      const gateway = createOpenClawGateway(process.env);
+      const close = () => gateway.close();
+      process.once('SIGINT', close);
+      process.once('SIGTERM', close);
+      try {
+        await gateway.ready();
+        console.log('Gateway OpenClaw pronto.');
+        const destination = process.env.SALES_CHANNEL === 'discord' ? 'owner_discord' : null;
+        const outcome = action === 'research' ? await research(pool, args[0], gateway.complete) :
+          await prospect(pool, gateway, destination, true);
+        console.log(outcome.message ?? outcome);
+        if (!['succeeded', 'already_attempted'].includes(outcome.status)) process.exitCode = 1;
+      } finally {
+        gateway.close();
+        process.removeListener('SIGINT', close);
+        process.removeListener('SIGTERM', close);
+      }
     } else if (action === 'cmd') {
       console.log(await transaction(pool, db => command(db, args.join(' '))));
     } else if (action === 'run') {

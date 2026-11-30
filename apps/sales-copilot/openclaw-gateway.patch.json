@@ -1,0 +1,12 @@
+{
+  "gateway": {
+    "http": {
+      "endpoints": {
+        "chatCompletions": { "enabled": true }
+      }
+    }
+  },
+  "agents": {
+    "defaults": { "timeoutSeconds": 90 }
+  }
+}

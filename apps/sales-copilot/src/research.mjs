@@ -164,10 +164,14 @@ export async function runOpenClaw(prompt, runId, env, agent = env.SALES_OPENCLAW
   const content = response.result?.payloads ?? response.payloads;
   const texts = content?.filter(item => typeof item.text === 'string') ?? [];
   requireInput(texts.length === 1 && !texts[0].isError, 'Resposta do agente fora do contrato.');
-  return JSON.parse(texts[0].text.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1'));
+  return parseAgentJson(texts[0].text);
 }
 
-export async function research(pool, campaignId, invoke, now = new Date(), discovery = false) {
+export function parseAgentJson(text) {
+  return JSON.parse(text.trim().replace(/^\x60{3}(?:json)?\s*([\s\S]*?)\s*\x60{3}$/i, '$1'));
+}
+
+export async function research(pool, campaignId, invoke, now = new Date(), discovery = false, retry = false) {
   const campaign = await row(pool, 'SELECT * FROM campaigns WHERE id=$1 AND is_active', [campaignId]);
   requireInput(campaign, 'Campanha ativa não encontrada.');
   const runId = randomUUID();
@@ -177,7 +181,7 @@ export async function research(pool, campaignId, invoke, now = new Date(), disco
   const reserveRun = key => row(pool, `INSERT INTO agent_runs(id,campaign_id,agent_role,status,started_at,slot)
     VALUES ($1,$2,'researcher','running',$3,$4) ON CONFLICT (slot) DO NOTHING RETURNING id`, [runId, campaignId, now, key]);
   let run = await reserveRun(slot);
-  if (!run && discovery) {
+  if (!run && discovery && retry) {
     const previous = await row(pool, `SELECT id FROM agent_runs WHERE slot=$1 AND status='failed'
       AND failure_code IN ('interrupted','invalid_response','provider_failure')`, [slot]);
     if (previous) run = await reserveRun(`${slot}:retry`);
@@ -198,9 +202,12 @@ Retorne exclusivamente JSON com candidates (array). Cada item contém name, sour
     return { status: 'succeeded', written: await importResearch(pool, campaignId, payload, now, runId, discovery) };
   } catch (error) {
     const quota = /quota|rate.limit|usage.limit/i.test([error.message, error.stdout, error.stderr].join(' '));
-    const code = quota ? 'quota' : error.name === 'InputError' || error instanceof SyntaxError ? 'invalid_response' : 'provider_failure';
+    const classified = ['provider_timeout','provider_auth','provider_cancelled','provider_http_error','gateway_transport','invalid_response'];
+    const code = quota ? 'quota' : classified.includes(error.code) ? error.code :
+      error.name === 'InputError' || error instanceof SyntaxError ? 'invalid_response' : 'provider_failure';
+    const status = quota ? 'blocked' : code === 'provider_cancelled' ? 'cancelled' : 'failed';
     await pool.query('UPDATE agent_runs SET status=$2,quota_limited=$3,failure_code=$4,ended_at=now() WHERE id=$1',
-      [runId, quota ? 'blocked' : 'failed', quota, code]);
+      [runId, status, quota, code]);
     return { status: code, written: [] };
   }
 }
