@@ -89,6 +89,26 @@ test('Discord confirma /prospectar antes da busca e mostra o resultado ao operad
   assert.deepEqual(steps, ['defer', 'busca', 'Uma oportunidade para revisar']);
 });
 
+test('descoberta distingue busca inconclusiva de triagem sem oportunidades', async () => {
+  const campaign = { offers_json: ['Site institucional'], max_daily_businesses: 5 };
+  const recorded = [];
+  const query = async (sql, params) => {
+    if (sql.includes('FROM campaigns')) return { rows: [campaign] };
+    if (sql.includes('INSERT INTO agent_runs')) return { rows: [{ id: params[0] }] };
+    if (sql.includes('businesses_considered')) recorded.push(params.slice(1));
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  const now = new Date('2026-11-30T20:30:00Z');
+  const run = searchReport => research(pool, 'maceio', async () => ({ candidates: [], searchReport }), now, true);
+
+  assert.deepEqual(await run({ businessesReviewed: 0, sourcesChecked: [] }),
+    { status: 'search_inconclusive', written: [] });
+  assert.deepEqual(await run({ businessesReviewed: 3, sourcesChecked: ['https://business.example/', 'https://business.example/#about'] }),
+    { status: 'succeeded', written: [], reviewed: 3, submitted: 0 });
+  assert.deepEqual(recorded, [[0, 0], [3, 0, 1]]);
+});
+
 const testUrl = process.env.SALES_TEST_DATABASE_URL;
 test('Neon: pesquisa, revisão, replay, transação, restart, lembrete e opt-out', { skip: !testUrl }, async () => {
   let pool = database(testUrl);

@@ -29,11 +29,14 @@ export async function prospect(pool, gateway, destination = null, retry = false)
     message = rows.length
       ? [`${rows.length} oportunidades de Maceió para revisar.`,
         ...rows.map(lead => `${lead.canonical_name} • ${lead.offer_type} • prioridade ${lead.priority_score}/100\n/lead ${lead.id}`)].join('\n\n')
-      : 'Busca concluída. Nenhuma nova oportunidade atendeu aos critérios nesta rodada.';
+      : result.submitted
+        ? `O agente revisou ${result.reviewed} empresa(s) e indicou ${result.submitted}. Nenhuma entrou como nova oportunidade após verificar duplicatas e bloqueios.`
+        : `O agente revisou ${result.reviewed} empresa(s). Nenhuma retornou com evidência suficiente para virar oportunidade.`;
   } else {
     const messages = {
       already_attempted: 'A rodada de Maceió já foi solicitada hoje. Veja o funil em /leads.',
       quota: 'A pesquisa parou por limite de uso do OpenClaw. O funil continua disponível em /leads.',
+      search_inconclusive: 'Pesquisa inconclusiva. O agente não comprovou acesso a fontes suficientes para avaliar empresas nesta rodada.',
       invalid_response: 'A resposta da pesquisa não passou na validação de fontes e sinais. Nenhum dossiê foi gravado nesta rodada.',
       provider_timeout: 'A busca ultrapassou o prazo de resposta do modelo e foi cancelada.',
       provider_auth: 'O Gateway está pronto, mas o provedor recusou a autenticação do modelo.',
