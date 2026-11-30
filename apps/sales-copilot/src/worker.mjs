@@ -2,11 +2,11 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { command, summary } from './crm.mjs';
 import { connectDiscord } from './discord.mjs';
 import { row, transaction } from './db.mjs';
-import { localDay, operationalZone } from './input.mjs';
+import { InputError, localDay, operationalZone } from './input.mjs';
 import { createOpenClawGateway } from './openclaw-gateway.mjs';
 import { prospect } from './prospect.mjs';
 import { research } from './research.mjs';
-import { processInterpretation, queueInterpretation } from './relationship.mjs';
+import { draftMessage, processInterpretation, queueInterpretation } from './relationship.mjs';
 import { deliverOne, enqueue, queueReminders, reminderPrefix } from './outbox.mjs';
 import { acceptUpdate, telegramApi } from './telegram.mjs';
 
@@ -98,6 +98,13 @@ export async function runWorker(pool, settings, env, signal) {
         const outcome = await prospect(pool, gateway, null, true);
         gatewayReady = true;
         return outcome.message;
+      } : null, interpretationEnabled ? async (id, scenario, context) => {
+        try {
+          return await draftMessage(pool, id, scenario, context, env, gateway.complete);
+        } catch (error) {
+          if (error instanceof InputError) throw error;
+          throw new InputError('O agente não conseguiu gerar a mensagem agora. Confira o Gateway ou tente novamente.');
+        }
       } : null).catch(async error => {
       gateway?.close();
       await warmup;

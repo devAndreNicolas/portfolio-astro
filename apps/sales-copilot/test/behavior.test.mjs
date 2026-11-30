@@ -7,7 +7,7 @@ import { acceptDiscordCommand, discordSettings } from '../src/discord.mjs';
 import { businessUrl, instant, localDay } from '../src/input.mjs';
 import { prospect } from '../src/prospect.mjs';
 import { createCampaign, importResearch, parseAgentJson, research, runOpenClaw } from '../src/research.mjs';
-import { interpretationText, processInterpretation, queueInterpretation } from '../src/relationship.mjs';
+import { draftMessage, interpretationText, processInterpretation, queueInterpretation } from '../src/relationship.mjs';
 import { acceptUpdate, telegramApi } from '../src/telegram.mjs';
 import { deliverOne, enqueue, queueReminders } from '../src/outbox.mjs';
 import { scheduleTick } from '../src/worker.mjs';
@@ -95,6 +95,50 @@ test('Discord confirma /prospectar antes da busca e mostra o resultado ao operad
     return 'Uma oportunidade para revisar';
   });
   assert.deepEqual(steps, ['defer', 'busca', 'Uma oportunidade para revisar']);
+});
+
+test('Discord oferece guia e usa primeiro contato como padrão em /mensagem', async () => {
+  const settings = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+  const replies = [];
+  const overrides = {
+    deferReply: async ({ flags }) => assert.equal(flags, 64),
+    editReply: async ({ content }) => replies.push(content),
+    options: { get: name => name === 'id' ? { value: 'lead' } : null }
+  };
+  await acceptDiscordCommand(null, discordInteraction(settings, { ...overrides, commandName: 'guia' }), settings);
+  await acceptDiscordCommand(null, discordInteraction(settings, { ...overrides, commandName: 'mensagem' }), settings,
+    null, new Date(), null, async (...args) => {
+      assert.deepEqual(args, ['lead', 'inicial', undefined]);
+      return 'Mensagem para revisar';
+    });
+  assert.match(replies[0], /\/aprovar.*\/mensagem/s);
+  assert.equal(replies[1], 'Mensagem para revisar');
+});
+
+test('gerador usa fato aprovado, valida a saída e trata pedido de não contato', async () => {
+  let available = true;
+  const pool = { query: async (sql, params) => {
+    assert.deepEqual(params, ['lead']);
+    if (sql.includes('g.canonical_name')) return { rows: [{
+      canonical_name: 'Associação Exemplo', offer_type: 'Automação de processos',
+      fact: 'A página explica que a equipe recebe inscrições por mensagem.', last_summary: 'Pediu detalhes.'
+    }] };
+    return { rows: available ? [{ id: 'lead' }] : [] };
+  } };
+  const env = { SALES_RELATIONSHIP_AGENT: 'sales-relationship' };
+  const invoke = async (prompt, _session, _env, agent) => {
+    assert.equal(agent, 'sales-relationship');
+    assert.match(prompt, /recebe inscrições por mensagem/);
+    return { optOut: false, draft: 'Oi! Como vocês organizam os pedidos de inscrição que chegam por mensagem?' };
+  };
+  assert.match(await draftMessage(pool, 'lead', 'inicial', null, env, invoke), /Primeiro contato.*\/contato/s);
+  await assert.rejects(draftMessage(pool, 'lead', 'preco', null, env, invoke), /Escreva em contexto/);
+  await assert.rejects(draftMessage(pool, 'lead', 'preco', 'Perguntou valores', env,
+    async () => ({ optOut: false, draft: 'Custa R$ 500.' })), /preço/);
+  assert.match(await draftMessage(pool, 'lead', 'recusa', 'Pediu que não entre em contato', env,
+    async () => ({ optOut: true, draft: 'Não deve aparecer.' })), /^Possível pedido.*\/parar lead\.$/);
+  available = false;
+  await assert.rejects(draftMessage(pool, 'lead', 'inicial', null, env, invoke), /situação desta oportunidade mudou/);
 });
 
 test('prospecção registra descoberta e grava o candidato válido mesmo se outro falhar', async () => {
@@ -290,7 +334,7 @@ test('Neon: pesquisa, revisão, replay, transação, restart, lembrete e opt-out
     assert.equal((await row(pool, 'SELECT count(*) AS total FROM interactions WHERE opportunity_id=$1', [id])).total, '1');
     assert.equal((await row(pool, "SELECT status FROM tasks WHERE opportunity_id=$1 AND kind='initial_contact'", [id])).status, 'completed');
     assert.equal((await row(pool, 'SELECT payload_json FROM outbox WHERE dedup_key=$1', [`telegram:${bot}:3`])).payload_json.text.includes('Confirme a data'), true);
-    assert.match(await commandIn(`/resposta ${id} ${due} Pediu retorno`), /Rascunho/);
+    assert.match(await commandIn(`/resposta ${id} ${due} Pediu retorno`), /\/mensagem/);
     await assert.rejects(commandIn(`/ganho ${id} 1200`), /Confirme/);
     const discord = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
     const discordReplies = [];

@@ -38,7 +38,7 @@ export async function prospect(pool, gateway, destination = null, manual = false
       FROM opportunities o JOIN organizations g ON g.id=o.organization_id
       WHERE o.id=ANY($1::text[]) ORDER BY o.priority_score DESC,g.canonical_name`, [result.written]);
     message = rows.length
-      ? [`${rows.length} oportunidades de Maceió para revisar.\n${summary}`,
+      ? [`${rows.length} oportunidades de Maceió para revisar.\n${summary}\nAbra um /lead para conferir a fonte e gerar a primeira mensagem. Veja o fluxo em /guia.`,
         ...rows.map(lead => `${lead.canonical_name} • ${lead.offer_type} • prioridade ${lead.priority_score}/100\n/lead ${lead.id}`)].join('\n\n')
       : result.submitted
         ? `${summary}\nTodas as propostas válidas já estavam no CRM ou foram bloqueadas.`

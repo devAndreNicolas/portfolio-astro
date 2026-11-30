@@ -5,6 +5,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { command } from './crm.mjs';
 import { transaction } from './db.mjs';
 import { InputError, requireInput } from './input.mjs';
+import { messageScenarios } from './relationship.mjs';
 
 const destination = 'owner_discord';
 const option = (name, description, type = ApplicationCommandOptionType.String, required = true) =>
@@ -16,6 +17,7 @@ const confirm = option('confirmar', 'Confirme o encerramento', ApplicationComman
 const reason = option('motivo', 'Motivo do encerramento');
 const definitions = {
   ajuda: ['Comandos disponíveis'],
+  guia: ['Guia rápido de uso do Sales Copilot'],
   hoje: ['Tarefas vencidas e próximas ações'],
   leads: ['Oportunidades ativas',
     { ...option('pagina', 'Página da lista', ApplicationCommandOptionType.Integer, false), min_value: 1, max_value: 1000 }],
@@ -32,6 +34,10 @@ const definitions = {
   parar: ['Registrar pedido de não contato', id],
   resumo: ['Atividade comercial nos últimos sete dias'],
   prospectar: ['Pesquisar e priorizar oportunidades reais de Maceió'],
+  mensagem: ['Gerar uma mensagem de WhatsApp para revisar', id,
+    { ...option('situacao', 'Situação da conversa', ApplicationCommandOptionType.String, false),
+      choices: Object.entries(messageScenarios).map(([value, [name]]) => ({ name, value })) },
+    option('contexto', 'Resumo breve da conversa, sem dados pessoais', ApplicationCommandOptionType.String, false)],
   interpretar: ['Analisar um resumo com IA para revisão', id, summary]
 };
 
@@ -61,7 +67,7 @@ function isPrivateChannel(channel, settings) {
     && channel.permissionsFor(channel.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) === false;
 }
 
-export async function acceptDiscordCommand(pool, interaction, settings, interpret, now = new Date(), discover = null) {
+export async function acceptDiscordCommand(pool, interaction, settings, interpret, now = new Date(), discover = null, draft = null) {
   if (!interaction.isChatInputCommand() || interaction.guildId !== settings.guild ||
     interaction.channelId !== settings.channel || interaction.user.id !== settings.owner ||
     !isPrivateChannel(interaction.channel, settings)) return false;
@@ -73,6 +79,12 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
     if (verb === 'prospectar') {
       requireInput(discover, 'A pesquisa ainda não foi configurada neste worker.');
       response = await discover();
+    } else if (verb === 'mensagem') {
+      requireInput(draft, 'O gerador de mensagens precisa do agente de relacionamento configurado.');
+      const values = ['id', 'situacao', 'contexto'].map(name => interaction.options.get(name)?.value);
+      response = await draft(values[0], values[1] ?? 'inicial', values[2]);
+    } else if (verb === 'guia') {
+      response = await command(null, '/guia', now);
     } else response = await transaction(pool, async db => {
       const inserted = await db.query(`INSERT INTO inbox_updates (provider,external_update_id,processed_at)
         VALUES ($1,$2,$3) ON CONFLICT DO NOTHING`, [`discord:${interaction.applicationId}`, interaction.id, now]);
@@ -102,12 +114,12 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
   return true;
 }
 
-export async function connectDiscord(pool, settings, interpret, wake, discover) {
+export async function connectDiscord(pool, settings, interpret, wake, discover, draft) {
   const client = new Client({ intents: [GatewayIntentBits.Guilds], allowedMentions: { parse: [] } });
   client.on(Events.Error, () => console.error('Falha temporária na conexão com o Discord.'));
   client.on(Events.InteractionCreate, async interaction => {
     try {
-      if (await acceptDiscordCommand(pool, interaction, settings, interpret, new Date(), discover)) wake();
+      if (await acceptDiscordCommand(pool, interaction, settings, interpret, new Date(), discover, draft)) wake();
     } catch (error) {
       const code = Number.isInteger(error.code) ? ` (${error.code})` : '';
       console.error(`Falha ao processar um comando do Discord${code}.`);
@@ -128,7 +140,7 @@ export async function connectDiscord(pool, settings, interpret, wake, discover) 
       .filter(([name]) => (name !== 'interpretar' || interpret) && (name !== 'prospectar' || discover))
       .map(([name, [description, ...options]]) => ({ name, description, options }));
     for (const definition of commands) await client.application.commands.create(definition, settings.guild);
-    console.log('Discord conectado. Use /ajuda no canal privado.');
+    console.log('Discord conectado. Use /guia no canal privado.');
     return {
       async send(text) {
         try {

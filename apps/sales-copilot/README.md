@@ -2,6 +2,35 @@
 
 CRM de uso individual com terminal, Telegram ou Discord, worker local e Postgres no Neon. Veja o [plano de implementação](../../docs/automated-client-prospect/IMPLEMENTATION_PLAN.md).
 
+## Guia de uso no Discord
+
+Rode `pnpm.cmd --filter @portfolio/sales-copilot crm run` na raiz do projeto. No canal privado, use `/guia` para o passo a passo ou `/ajuda` para a lista de comandos.
+
+1. **Buscar.** Use `/prospectar` e aguarde o resultado no Discord. Se a fila já tem negócios, abra `/leads`. O campo `pagina` mostra as próximas páginas.
+2. **Revisar.** Copie o ID da oportunidade para `/lead`. Abra a fonte e confirme se o fato ainda está publicado. Se ela sustentar a abordagem, use `/aprovar` com os campos `id` e `evidencia`. O ID da evidência aparece abaixo da fonte. Use `/descartar` quando a oportunidade não fizer sentido.
+3. **Abordar.** Use `/mensagem` com o mesmo ID. O padrão é **Primeiro contato**. O agente usa a fonte aprovada para escrever uma mensagem curta com uma pergunta específica. Revise, copie e envie pelo WhatsApp Business.
+4. **Acompanhar.** Depois de enviar, preencha `/contato` com a data do próximo passo e um resumo breve. Por exemplo, use `2026-12-05T09:00-03:00` e *Perguntei como organizam os pedidos de orçamento*. Use `/hoje` para ver o que está vencido ou próximo.
+
+### O que fazer depois do primeiro contato
+
+Em `/mensagem`, selecione a situação e inclua um resumo sem dados pessoais no campo `contexto` quando a resposta da pessoa for importante. O agente usa o histórico do lead e esse contexto para criar a mensagem. O sistema confere o formato e bloqueia links, preços, campos em aberto e promessas explícitas detectadas. Revise a precisão e o tom antes do envio.
+
+| O que aconteceu | O que usar no Discord |
+| --- | --- |
+| A pessoa demonstrou interesse, fez uma pergunta, trouxe uma objeção ou perguntou o preço | `/mensagem` com a situação e o contexto da conversa. Use `/resposta` para registrar o retorno quando a próxima data estiver confirmada. |
+| A pessoa ainda não respondeu ou pediu para falar depois | `/mensagem` com **Ainda sem resposta** ou **Retomar na data combinada**. Use `/followup` para ajustar a próxima ação. |
+| A conversa avançou para uma reunião | `/mensagem` com **Combinar uma conversa**. Informe horários disponíveis se quiser sugeri-los. |
+| Você enviou uma proposta | Registre com `/proposta`. Na próxima ação, use `/mensagem` com **Acompanhar proposta enviada**. |
+| A pessoa recusou | `/mensagem` com **Recusou a oferta** para agradecer e encerrar. Use `/perdido` para fechar a oportunidade. |
+| A pessoa pediu para parar o contato | Use `/parar` para bloquear novas abordagens. |
+| O próximo passo ficou ambíguo | Use `/interpretar` com o ID e um resumo. O bot sugere como responder e indica o que confirmar antes de registrar. |
+
+Um primeiro contato pode sair assim quando a página confirma que a organização recebe inscrições manualmente.
+
+> Oi! Trabalho com soluções digitais aqui em Maceió. Vi que vocês recebem pedidos de inscrição por mensagem. Como a equipe organiza esses pedidos hoje?
+
+O rascunho fica no Discord. O envio ao cliente e o registro do que aconteceu são feitos por você.
+
 ## Rodar no Windows
 
 Use Node 24.16+ e pnpm. Os comandos abaixo partem da raiz do workspace.

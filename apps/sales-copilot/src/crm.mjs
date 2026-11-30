@@ -5,10 +5,21 @@ import { cleanText, formatDate, instant, requireInput } from './input.mjs';
 const terminal = ['won', 'lost', 'discarded', 'opted_out'];
 const salesStages = ['contacted', 'talking', 'nurture', 'proposal', 'negotiation', 'no_response', 'discovery'];
 const active = "o.stage NOT IN ('won','lost','discarded','opted_out')";
+const stageLabel = {
+  discovered: 'Descoberto', researching: 'Em pesquisa', needs_review: 'Confira a fonte',
+  qualified: 'Qualificado', ready_for_contact: 'Pronto para abordar', contacted: 'Contato enviado',
+  talking: 'Em conversa', nurture: 'Retorno agendado', proposal: 'Proposta enviada',
+  negotiation: 'Em negociação', no_response: 'Sem resposta', discovery: 'Em diagnóstico',
+  won: 'Ganho', lost: 'Perdido', discarded: 'Descartado', opted_out: 'Pedido de não contato'
+};
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const help = [
+  '/guia — como sair da prospecção até o próximo contato',
+  '/prospectar — buscar negócios novos em Maceió',
   '/leads [página] — oportunidades abertas',
   '/lead ID — dossiê e fontes',
+  '/mensagem ID [situação] [contexto] — gerar texto de WhatsApp no Discord',
+  '/interpretar ID RESUMO — sugerir resposta e identificar o próximo retorno no Discord',
   '/hoje — tarefas vencidas e próximas 24 h',
   '/aprovar ID EVIDENCIA [NOTA] — fonte conferida, abordagem aprovada e prioridade opcional de 0 a 100',
   '/contato ID DATA RESUMO — abordagem manual e próximo retorno',
@@ -21,6 +32,18 @@ const help = [
   '/parar ID — pedido de não contato',
   '/resumo — atividade comercial dos últimos 7 dias',
   'Formato de DATA: 2026-12-05T09:00-03:00.'
+].join('\n');
+
+const guide = [
+  '**Comece por aqui**',
+  '1. Use `/prospectar` para buscar negócios novos ou `/leads` para ver a fila atual. Volte a ela com `/leads pagina:2` quando houver outras páginas.',
+  '2. Abra `/lead` com o ID da oportunidade. Confira a fonte e use `/aprovar` com os IDs da oportunidade e da evidência. Use `/descartar` se o negócio não fizer sentido.',
+  '3. Use `/mensagem` com o ID. A situação padrão é **Primeiro contato**. Revise o texto, copie e envie pelo seu WhatsApp Business.',
+  '4. Depois de enviar, use `/contato` com um resumo e a próxima data. `/hoje` mostra o que precisa de atenção.',
+  '**Quando a conversa avançar**',
+  'Use `/mensagem` e escolha a situação para gerar um texto com o histórico e o contexto que você informou. Use `/interpretar` quando quiser ajuda para entender uma resposta e decidir o próximo passo.',
+  'Registre a conversa com `/resposta`, mude o lembrete com `/followup` ou registre a proposta com `/proposta`. Use `/parar` se a pessoa pedir para encerrar o contato.',
+  'Para datas, use o formato `2026-12-05T09:00-03:00`. Veja a lista de comandos em `/ajuda`.'
 ].join('\n');
 
 export async function dueActions(db, now) {
@@ -54,13 +77,18 @@ async function leadDetails(db, id) {
     ORDER BY occurred_at DESC LIMIT 2`, [id])).rows;
   const dossier = lead.content_json;
   const showDraft = dossier && !lead.suppressed && !terminal.includes(lead.stage);
+  const nextStep = lead.suppressed ? 'Pedido de não contato registrado.' :
+    lead.stage === 'needs_review' ? 'Confira a fonte e use /aprovar com o ID da evidência abaixo.' :
+    lead.stage === 'ready_for_contact' ? 'Use /mensagem para preparar o primeiro contato por WhatsApp.' :
+    salesStages.includes(lead.stage) ? 'Use /mensagem para preparar a próxima abordagem ou /interpretar para analisar uma resposta.' : '';
   return [
-    `${lead.canonical_name} • ${lead.offer_type} • ${lead.stage}`,
+    `${lead.canonical_name} • ${lead.offer_type} • ${stageLabel[lead.stage] ?? lead.stage}`,
+    nextStep,
     lead.priority_score !== null && `Prioridade: ${lead.priority_score}/100`,
     lead.next_action_at && `Próxima ação: ${formatDate(lead.next_action_at)}`,
     dossier?.websiteStatus === 'not_verified' && 'Site ainda não verificado.',
     ...evidence.map(item => `${item.observation_status} • ${item.claim}\n${item.source_url}\n${formatDate(item.observed_at)} • Evidência ${item.id}`),
-    showDraft && `Escopo sugerido: ${dossier.scope}\nRascunho para revisar: ${dossier.outreach}\nPerguntas: ${dossier.questions.join(' / ')}\nObjeção: ${dossier.objection}`,
+    showDraft && `Escopo sugerido: ${dossier.scope}\nIdeia de abordagem do dossiê: ${dossier.outreach}\nPerguntas: ${dossier.questions.join(' / ')}\nObjeção: ${dossier.objection}`,
     ...interactions.map(item => `${formatDate(item.occurred_at)} • ${item.summary}`)
   ].filter(Boolean).join('\n\n');
 }
@@ -161,7 +189,8 @@ async function change(db, verb, id, args, now, eventId) {
   await db.query(`UPDATE opportunities SET stage=$2,next_action_at=$3,waiting_reason=NULL,review_at=NULL,
     updated_at=$4 WHERE id=$1`, [id, stage, next, now]);
   await audit(db, id, verb, now);
-  const suggestion = verb === 'resposta' ? '\nRascunho para adaptar: Obrigado pelo retorno. Posso retomar nossa conversa na data combinada.' : '';
+  const suggestion = verb === 'aprovar' ? '\nUse /mensagem com o mesmo ID para gerar o primeiro contato.' :
+    verb === 'resposta' ? '\nUse /mensagem para preparar uma resposta com o contexto desta conversa.' : '';
   return `Atualizado. ${title} em ${formatDate(next)} (Maceió).${suggestion}`;
 }
 
@@ -175,6 +204,7 @@ export async function command(db, text, now = new Date(), eventId = null) {
   switch (verb?.toLowerCase()) {
     case 'start':
     case 'ajuda': return help;
+    case 'guia': return guide;
     case 'lead': return leadDetails(db, id);
     case 'resumo': return summary(db, now);
     case 'hoje': {
@@ -192,7 +222,7 @@ export async function command(db, text, now = new Date(), eventId = null) {
       [pageSize + 1, (page - 1) * pageSize]);
       if (!rows.length) return page === 1 ? 'Nenhuma oportunidade ativa.' : 'Nenhuma oportunidade nesta página.';
       return [
-        ...rows.slice(0, pageSize).map(lead => `${lead.canonical_name} • ${lead.stage} • ${lead.offer_type}\n${lead.id}`),
+        ...rows.slice(0, pageSize).map(lead => `${lead.canonical_name} • ${stageLabel[lead.stage] ?? lead.stage} • ${lead.offer_type}\n${lead.id}`),
         ...(rows.length > pageSize && page < 1000 ? [`Mais oportunidades em /leads pagina:${page + 1}`] : [])
       ].join('\n');
     }
