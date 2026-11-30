@@ -7,7 +7,7 @@ const salesStages = ['contacted', 'talking', 'nurture', 'proposal', 'negotiation
 const active = "o.stage NOT IN ('won','lost','discarded','opted_out')";
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const help = [
-  '/leads — oportunidades abertas',
+  '/leads [página] — oportunidades abertas',
   '/lead ID — dossiê e fontes',
   '/hoje — tarefas vencidas e próximas 24 h',
   '/aprovar ID EVIDENCIA [NOTA] — fonte conferida, abordagem aprovada e prioridade opcional de 0 a 100',
@@ -183,10 +183,18 @@ export async function command(db, text, now = new Date(), eventId = null) {
         `${formatDate(task.due_at)} • ${task.canonical_name} • ${task.title}\n${task.opportunity_id}`).join('\n') : 'Nenhuma tarefa nas próximas 24 h.';
     }
     case 'leads': {
+      const page = id ? Number(id) : 1;
+      requireInput(!args && Number.isSafeInteger(page) && page >= 1 && page <= 1000, 'Informe uma página de 1 a 1000.');
+      const pageSize = 15;
       const { rows } = await db.query(`SELECT o.id,o.stage,g.canonical_name,o.offer_type FROM opportunities o
         JOIN organizations g ON g.id=o.organization_id WHERE ${active}
-        ORDER BY o.priority_score DESC NULLS LAST,o.next_action_at NULLS LAST LIMIT 15`);
-      return rows.map(lead => `${lead.canonical_name} • ${lead.stage} • ${lead.offer_type}\n${lead.id}`).join('\n') || 'Nenhuma oportunidade ativa.';
+        ORDER BY o.priority_score DESC NULLS LAST,o.next_action_at NULLS LAST,o.id LIMIT $1 OFFSET $2`,
+      [pageSize + 1, (page - 1) * pageSize]);
+      if (!rows.length) return page === 1 ? 'Nenhuma oportunidade ativa.' : 'Nenhuma oportunidade nesta página.';
+      return [
+        ...rows.slice(0, pageSize).map(lead => `${lead.canonical_name} • ${lead.stage} • ${lead.offer_type}\n${lead.id}`),
+        ...(rows.length > pageSize && page < 1000 ? [`Mais oportunidades em /leads pagina:${page + 1}`] : [])
+      ].join('\n');
     }
     case 'aprovar':
     case 'contato':

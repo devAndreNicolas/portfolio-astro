@@ -6,24 +6,34 @@ import { createCampaign, research } from './research.mjs';
 const campaignId = 'prospect-maceio-al';
 const region = {
   name: 'Prospecção local · Maceió',
-  segment: 'Pequenos negócios locais com demanda de aquisição, agendamento, orçamento ou operação',
+  segment: 'Negócios, profissionais e organizações locais com oportunidades de aquisição, agendamento, orçamento ou operação',
   city: 'Maceió',
   region: 'AL',
   offers: ['Site institucional', 'Landing page', 'Sistema sob medida', 'Automação de processos'],
   sources: ['https://www.openstreetmap.org'],
-  limit: 5
+  limit: 24
 };
 
-export async function prospect(pool, gateway, destination = null, retry = false) {
+const segments = [
+  { id: 'social', foco: 'Associações, cooperativas, institutos e projetos locais. Inclua equoterapia, inclusão, esporte, cultura e capacitação. Consulte Ipea, CNES, portais oficiais ou diretórios setoriais. Procure inscrições, atividades públicas e gestão de atendimentos.' },
+  { id: 'services', foco: 'MEIs, autônomos e prestadores de serviços, como manutenção, construção, fotografia e produção de eventos. Procure processos de orçamento, despacho, reservas e atendimento.' },
+  { id: 'health-education', foco: 'Clínicas, consultórios, profissionais independentes, escolas e cursos. Procure agendamento, turmas, matrículas, triagem e novas unidades.' },
+  { id: 'commerce-tourism', foco: 'Comércio, turismo, alimentação, hospedagem e experiências locais. Procure campanhas, reservas, catálogos, pedidos e páginas de conversão.' }
+];
+
+export async function prospect(pool, gateway, destination = null, manual = false) {
   await gateway.ready();
   const now = new Date();
   if (!(await row(pool, 'SELECT id FROM campaigns WHERE id=$1', [campaignId]))) {
     await createCampaign(pool, region, campaignId);
   }
-  const result = await research(pool, campaignId, gateway.complete, now, true, retry);
+  await pool.query(`UPDATE campaigns SET max_daily_businesses=$2,updated_at=now()
+    WHERE id=$1 AND max_daily_businesses < $2`, [campaignId, region.limit]);
+  const result = await research(pool, campaignId, gateway.complete, now, true, manual, segments);
   let message;
   if (result.status === 'succeeded') {
-    const summary = `${result.reviewed} empresa(s) com fonte • ${result.submitted} proposta(s) válida(s) • ${result.rejected + result.discoveryRejected} resposta(s) descartada(s) por validação.`;
+    const summary = `${result.reviewed} negócios e organizações inéditos com fonte • ${result.submitted} propostas válidas • ${result.repeated} repetidos • ${result.rejected + result.discoveryRejected} descartes na validação.` +
+      (result.incomplete ? ` ${result.incomplete} lote(s) não concluído(s).` : '');
     const { rows } = await pool.query(`SELECT o.id,o.offer_type,o.priority_score,g.canonical_name
       FROM opportunities o JOIN organizations g ON g.id=o.organization_id
       WHERE o.id=ANY($1::text[]) ORDER BY o.priority_score DESC,g.canonical_name`, [result.written]);
@@ -35,9 +45,11 @@ export async function prospect(pool, gateway, destination = null, retry = false)
         : `${summary}\nNenhuma proposta passou pela qualificação nesta rodada.`;
   } else {
     const messages = {
-      already_attempted: 'A rodada de Maceió já foi solicitada hoje. Veja o funil em /leads.',
+      already_attempted: 'A rodada automática de Maceió já foi solicitada hoje. Veja o funil em /leads.',
+      research_running: 'Já tem uma prospecção em andamento. Aguarde o resultado antes de iniciar outra.',
+      no_new_businesses: `A rodada encontrou ${result.repeated} registro(s) repetido(s) e nenhum negócio inédito com fonte.`,
       quota: 'A pesquisa parou por limite de uso do OpenClaw. O funil continua disponível em /leads.',
-      search_inconclusive: 'O agente não devolveu empresas locais com uma fonte aceitável. A qualificação não foi iniciada.',
+      search_inconclusive: 'O agente não devolveu negócios locais com uma fonte aceitável. A qualificação não foi iniciada.',
       invalid_response: result.detail ?? 'O agente devolveu um formato inválido. Nenhum dossiê foi gerado.',
       provider_timeout: 'A busca ultrapassou o prazo de resposta do modelo e foi cancelada.',
       provider_auth: 'O Gateway está pronto, mas o provedor recusou a autenticação do modelo.',
@@ -48,8 +60,8 @@ export async function prospect(pool, gateway, destination = null, retry = false)
     };
     message = messages[result.status];
   }
-  if (destination && result.status !== 'already_attempted') {
-    await enqueue(pool, 'prospect_digest', `prospect:${destination}:${localDay(now)}:staged:${result.status}`, message, now, { destination });
+  if (destination && !['already_attempted', 'research_running'].includes(result.status)) {
+    await enqueue(pool, 'prospect_digest', `prospect:${destination}:${result.runId ?? localDay(now)}:${result.status}`, message, now, { destination });
   }
   return { ...result, message };
 }

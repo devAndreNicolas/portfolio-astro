@@ -17,7 +17,8 @@ const reason = option('motivo', 'Motivo do encerramento');
 const definitions = {
   ajuda: ['Comandos disponíveis'],
   hoje: ['Tarefas vencidas e próximas ações'],
-  leads: ['Oportunidades ativas'],
+  leads: ['Oportunidades ativas',
+    { ...option('pagina', 'Página da lista', ApplicationCommandOptionType.Integer, false), min_value: 1, max_value: 1000 }],
   lead: ['Dossiê, fontes e histórico', id],
   aprovar: ['Aprovar dossiê após conferir a fonte', id, option('evidencia', 'ID da evidência'),
     { ...option('nota', 'Prioridade opcional', ApplicationCommandOptionType.Integer, false), min_value: 0, max_value: 100 }],

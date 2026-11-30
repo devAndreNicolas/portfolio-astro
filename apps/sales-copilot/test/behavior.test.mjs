@@ -130,7 +130,8 @@ test('prospecção registra descoberta e grava o candidato válido mesmo se outr
   }, now, true);
 
   assert.deepEqual(stages, ['discovery', 'qualification']);
-  assert.deepEqual(result, { status: 'succeeded', written: ['lead'], reviewed: 2, submitted: 1, rejected: 1, discoveryRejected: 0 });
+  assert.deepEqual(result, { status: 'succeeded', written: ['lead'], reviewed: 2, submitted: 1,
+    rejected: 1, discoveryRejected: 0, repeated: 0, incomplete: 0, runId: result.runId });
   assert.equal(writtenEvidence[0][4], 'https://clinic-b.example/agendar');
   assert.deepEqual(audit[1][1].rejected, [{ id: 1, reason: 'Oferta fora do catálogo.' }]);
 
@@ -139,8 +140,53 @@ test('prospecção registra descoberta e grava o candidato válido mesmo se outr
     turns++;
     return { queries: [], companies: [] };
   }, now, true);
-  assert.deepEqual(empty, { status: 'search_inconclusive', written: [], reviewed: 0, rejected: 0 });
+  assert.deepEqual(empty, { status: 'search_inconclusive', written: [], reviewed: 0, rejected: 0,
+    repeated: 0, incomplete: 0, runId: empty.runId });
   assert.equal(turns, 1);
+});
+
+test('descoberta reúne segmentos, aceita associação sem site e exclui registros repetidos de outras fontes', async () => {
+  const campaign = { id: 'maceio', city: 'Maceió', region: 'AL', offers_json: ['Site institucional'], max_daily_businesses: 24 };
+  let discovered;
+  const query = async (sql, params) => {
+    if (sql.includes('FROM campaigns')) return { rows: [campaign] };
+    if (sql.includes('INSERT INTO agent_runs')) return { rows: [{ id: params[0] }] };
+    if (sql.includes('SELECT g.canonical_name')) {
+      return { rows: [{ canonical_name: 'Oficina São-José', primary_source_url: 'https://oficina.example/', official_domain: 'oficina.example' }] };
+    }
+    if (params?.[2] === 'prospect_discovered') discovered = JSON.parse(params[3]);
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  const segments = [{ id: 'social' }, { id: 'servicos' }, { id: 'indisponivel' }];
+  const result = await research(pool, campaign.id, async (_prompt, session) => {
+    if (session.endsWith('-indisponivel-discovery')) throw new Error('Fonte temporariamente indisponível');
+    if (session.endsWith('-social-discovery')) return { companies: [
+      { name: 'Associação de Equoterapia Exemplo', sourceUrl: 'https://cnes2.datasus.gov.br/Mod_Conjunto.asp?VCo_Unidade=123' },
+      { name: 'Ateliê Exemplo', sourceUrl: 'https://instagram.com/atelie.exemplo/?igsh=1' }
+    ] };
+    return { companies: [
+      { name: 'Oficina Sao Jose', sourceUrl: 'https://instagram.com/oficinajose/' },
+      { name: 'Atelie de Artes Exemplo', sourceUrl: 'https://www.instagram.com/atelie.exemplo' }
+    ] };
+  }, new Date(), true, true, segments);
+
+  assert.equal(result.status, 'succeeded');
+  assert.equal(result.reviewed, 2);
+  assert.equal(result.repeated, 2);
+  assert.equal(result.incomplete, 1);
+  assert.deepEqual(discovered.companies.map(company => company.name), ['Associação de Equoterapia Exemplo', 'Ateliê Exemplo']);
+});
+
+test('/leads informa quando há outras páginas no funil', async () => {
+  const db = { query: async (_sql, values) => {
+    assert.deepEqual(values, [16, 15]);
+    return { rows: Array.from({ length: 16 }, (_, index) => ({ id: `lead-${index}`, canonical_name: 'Negócio',
+      stage: 'needs_review', offer_type: 'Site institucional' })) };
+  } };
+  const message = await command(db, '/leads 2');
+  assert.match(message, /\/leads pagina:3/);
+  assert.doesNotMatch(message, /lead-15/);
 });
 
 const testUrl = process.env.SALES_TEST_DATABASE_URL;

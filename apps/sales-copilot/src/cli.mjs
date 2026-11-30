@@ -76,7 +76,7 @@ try {
         const outcome = action === 'research' ? await research(pool, args[0], gateway.complete) :
           await prospect(pool, gateway, destination, true);
         console.log(outcome.message ?? outcome);
-        if (!['succeeded', 'already_attempted'].includes(outcome.status)) process.exitCode = 1;
+        if (!['succeeded', 'already_attempted', 'no_new_businesses', 'research_running'].includes(outcome.status)) process.exitCode = 1;
       } finally {
         gateway.close();
         process.removeListener('SIGINT', close);
