@@ -100,6 +100,14 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
 export async function connectDiscord(pool, settings, interpret, wake) {
   const client = new Client({ intents: [GatewayIntentBits.Guilds], allowedMentions: { parse: [] } });
   client.on(Events.Error, () => console.error('Falha temporária na conexão com o Discord.'));
+  client.on(Events.InteractionCreate, async interaction => {
+    try {
+      if (await acceptDiscordCommand(pool, interaction, settings, interpret)) wake();
+    } catch (error) {
+      const code = Number.isInteger(error.code) ? ` (${error.code})` : '';
+      console.error(`Falha ao processar um comando do Discord${code}.`);
+    }
+  });
   const ready = new Promise(resolve => client.once(Events.ClientReady, resolve));
   try {
     await Promise.race([
@@ -115,13 +123,6 @@ export async function connectDiscord(pool, settings, interpret, wake) {
       .filter(([name]) => name !== 'interpretar' || interpret)
       .map(([name, [description, ...options]]) => ({ name, description, options }));
     for (const definition of commands) await client.application.commands.create(definition, settings.guild);
-    client.on(Events.InteractionCreate, async interaction => {
-      try {
-        if (await acceptDiscordCommand(pool, interaction, settings, interpret)) wake();
-      } catch {
-        console.error('Falha ao processar um comando do Discord.');
-      }
-    });
     console.log('Discord conectado. Use /ajuda no canal privado.');
     return {
       async send(text) {
