@@ -23,6 +23,9 @@
       "skipBootstrap": true,
       "timeoutSeconds": 90,
       "userTimezone": "America/Maceio",
+      "models": {
+        "openai/*": { "agentRuntime": { "id": "openclaw" } }
+      },
       "systemAgent": { "agentId": "sales-research" },
       "authInheritance": { "agentId": "sales-research" }
     },
@@ -36,7 +39,6 @@
     "web": {
       "search": {
         "enabled": true,
-        "provider": "codex",
         "openaiCodex": {
           "enabled": true,
           "mode": "live",
@@ -46,7 +48,13 @@
     },
     "elevated": { "enabled": false }
   },
-  "plugins": { "entries": { "browser": { "enabled": true } } },
+  "plugins": {
+    "allow": ["browser", "openai"],
+    "entries": {
+      "browser": { "enabled": true },
+      "codex": { "enabled": false }
+    }
+  },
   "cron": { "enabled": false },
   "session": { "sendPolicy": { "default": "deny" } }
 }

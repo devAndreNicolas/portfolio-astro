@@ -13,7 +13,7 @@ export class GatewayError extends Error {
 }
 
 export function createOpenClawGateway(env, {
-  fetcher = fetch, launch = spawn, startupMs = 180_000, turnMs = 105_000
+  fetcher = fetch, launch = spawn, startupMs = 240_000, turnMs = 105_000, onProgress = () => {}
 } = {}) {
   const launcher = openClawProcess(env);
   const state = launcher.env.OPENCLAW_STATE_DIR;
@@ -22,6 +22,13 @@ export function createOpenClawGateway(env, {
   let child;
   let pending;
   let startupAttempted = false;
+  let lastStep = '';
+
+  function progress(step) {
+    if (step === lastStep) return;
+    lastStep = step;
+    onProgress(step);
+  }
 
   async function configuration() {
     let config;
@@ -50,12 +57,27 @@ export function createOpenClawGateway(env, {
   }
 
   async function probe(config, agent) {
+    let path = '/readyz';
     try {
-      const health = await request(config, '/readyz', 1800);
+      const health = await request(config, path, 1800);
+      if (health.status === 503) {
+        const state = await health.json().catch(() => null);
+        const findings = Array.isArray(state?.failing)
+          ? state.failing.filter(code => typeof code === 'string' &&
+            /^(?:agent-database:[a-z\d-]+|[a-z][a-z\d-]{0,38})$/i.test(code)).slice(0, 4)
+          : [];
+        const databases = Array.isArray(state?.agentDatabases) ? state.agentDatabases
+          .filter(item => typeof item?.agentId === 'string' && /^[a-z\d-]{1,48}$/i.test(item.agentId) &&
+            typeof item.code === 'string' && /^agent-database-[a-z\d-]{1,64}$/i.test(item.code))
+          .slice(0, 4).map(item => `${item.agentId}=${item.code}`) : [];
+        const details = [...findings, ...databases];
+        progress(`/readyz HTTP 503 (${details.length ? details.join(', ') : 'inicializando'})`);
+        return 'starting';
+      }
       await health.body?.cancel();
-      if (health.status === 503) return 'starting';
       if (!health.ok) throw new InputError(`Gateway respondeu HTTP ${health.status} na checagem de prontidão.`);
-      const response = await request(config, '/v1/models', 1800);
+      path = '/v1/models';
+      const response = await request(config, path, 1800);
       if (!response.ok) {
         await response.body?.cancel();
         throw new InputError(`Gateway respondeu HTTP ${response.status} ao validar a configuração local.`);
@@ -63,12 +85,19 @@ export function createOpenClawGateway(env, {
       const { data } = await response.json();
       requireInput(Array.isArray(data) && data.some(item => item.id === `openclaw/${agent}`),
         'O agente selecionado não aparece no Gateway local.');
+      progress('/readyz e /v1/models confirmados');
       return 'ready';
     } catch (error) {
       if (error instanceof InputError) throw error;
-      if (error.cause?.code === 'ECONNREFUSED') return 'offline';
-      if (error.name === 'TimeoutError') return 'starting';
-      throw new InputError('Falha ao verificar o Gateway local do OpenClaw.');
+      if (error.cause?.code === 'ECONNREFUSED') {
+        progress(`${path}: porta local fechada`);
+        return 'offline';
+      }
+      if (error.name === 'TimeoutError') {
+        progress(`${path}: prazo da checagem excedido`);
+        return 'starting';
+      }
+      throw new InputError(`Falha ao verificar ${path} no Gateway local do OpenClaw.`);
     }
   }
 
@@ -106,7 +135,7 @@ export function createOpenClawGateway(env, {
       await sleep(1500, null, { signal: shutdown.signal });
     }
     child?.kill();
-    throw new InputError('O Gateway não ficou pronto. Nenhuma pesquisa foi enviada. Veja copilot-gateway.log.');
+    throw new InputError(`O Gateway não ficou pronto. Nenhuma pesquisa foi enviada. Última etapa: ${lastStep}. Veja copilot-gateway.log.`);
   }
 
   function ready(agent = defaultAgent) {

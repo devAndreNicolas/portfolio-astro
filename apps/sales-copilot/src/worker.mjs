@@ -85,14 +85,26 @@ export async function runWorker(pool, settings, env, signal) {
   let scheduleRetryAt = 0;
   let interpretation;
   let nextDbCheck = 0;
+  let gatewayReady = false;
+  const warmup = gateway?.ready().then(() => {
+    gatewayReady = true;
+    nextDbCheck = 0;
+    console.log('Gateway OpenClaw pronto.');
+  }).catch(error => { if (!signal.aborted) console.error(error.message); });
   const destination = settings ? (env.SALES_CHANNEL === 'discord' ? 'owner_discord' : 'owner_telegram') : null;
   const api = destination === 'owner_discord'
     ? await connectDiscord(pool, settings, interpret, () => { nextDbCheck = 0; },
-      gateway ? async () => (await prospect(pool, gateway, null, true)).message : null)
+      gateway ? async () => {
+        const outcome = await prospect(pool, gateway, null, true);
+        gatewayReady = true;
+        return outcome.message;
+      } : null).catch(async error => {
+      gateway?.close();
+      await warmup;
+      throw error;
+    })
     : settings && telegramApi(settings);
   const botId = api?.poll ? settings.token.split(':')[0] : null;
-  const warmup = gateway?.ready().then(() => console.log('Gateway OpenClaw pronto.'))
-    .catch(error => { if (!signal.aborted) console.error(error.message); });
   while (!signal.aborted) {
     try {
       const now = new Date();
@@ -112,9 +124,8 @@ export async function runWorker(pool, settings, env, signal) {
             if (!(await deliverOne(pool, api.send, new Date(), destination))) break;
           }
           nextDbCheck = await nextMaintenance(pool, new Date(), destination);
-          if (interpretationEnabled && !interpretation) {
-            interpretation = gateway.ready(env.SALES_RELATIONSHIP_AGENT)
-              .then(() => processInterpretation(pool, env, gateway.complete, new Date(), destination))
+          if (interpretationEnabled && gatewayReady && !interpretation) {
+            interpretation = processInterpretation(pool, env, gateway.complete, new Date(), destination)
               .then(processed => { if (processed) nextDbCheck = 0; })
               .catch(() => console.error('Falha temporária na análise de respostas.'))
               .finally(() => { interpretation = undefined; });

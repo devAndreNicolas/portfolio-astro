@@ -7,6 +7,25 @@
     }
   },
   "agents": {
-    "defaults": { "timeoutSeconds": 90 }
+    "defaults": {
+      "timeoutSeconds": 90,
+      "models": {
+        "openai/*": { "agentRuntime": { "id": "openclaw" } },
+        "openai/gpt-6-astra": { "agentRuntime": { "id": "openclaw" } }
+      }
+    }
+  },
+  "tools": {
+    "web": {
+      "search": {
+        "enabled": true,
+        "provider": null,
+        "openaiCodex": { "enabled": true }
+      }
+    }
+  },
+  "plugins": {
+    "allow": ["browser", "openai"],
+    "entries": { "codex": { "enabled": false } }
   }
 }

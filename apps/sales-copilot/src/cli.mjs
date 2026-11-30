@@ -26,7 +26,7 @@ const [action = 'help', ...args] = process.argv.slice(2);
 let pool;
 try {
   if (action === 'help') {
-    console.log('CRM local • help | doctor | migrate | campaign ARQUIVO | campaigns | import ID ARQUIVO | research ID | prospect | run | cmd "/ajuda" | claw');
+    console.log('CRM local • help | doctor | gateway-check | migrate | campaign ARQUIVO | campaigns | import ID ARQUIVO | research ID | prospect | run | cmd "/ajuda" | claw');
   } else if (action === 'claw') {
     const launcher = openClawProcess(process.env);
     const cwd = launcher.env.OPENCLAW_STATE_DIR;
@@ -34,6 +34,21 @@ try {
     const child = spawn(launcher.file, [...launcher.args, ...args], { env: launcher.env, cwd, stdio: 'inherit' });
     const [code] = await once(child, 'exit');
     process.exitCode = code ?? 1;
+  } else if (action === 'gateway-check') {
+    const startedAt = Date.now();
+    const elapsed = () => Math.round((Date.now() - startedAt) / 1000);
+    const gateway = createOpenClawGateway(process.env, { onProgress: step => console.log(`${elapsed()} s · ${step}`) });
+    const close = () => gateway.close();
+    process.once('SIGINT', close);
+    process.once('SIGTERM', close);
+    try {
+      await gateway.ready();
+      console.log(`Gateway OpenClaw pronto em ${elapsed()} segundos. Nenhuma pesquisa foi enviada.`);
+    } finally {
+      gateway.close();
+      process.removeListener('SIGINT', close);
+      process.removeListener('SIGTERM', close);
+    }
   } else {
     pool = database(process.env.DATABASE_URL);
     if (action === 'doctor') {

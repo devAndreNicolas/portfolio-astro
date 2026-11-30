@@ -28,9 +28,11 @@ test('Gateway indisponível bloqueia a rodada antes de tocar no banco ou no mode
   const routes = [];
   const gateway = await fixture(t, async (url, options) => {
     routes.push([new URL(url).pathname, options.method]);
-    return new Response(null, { status: 503 });
+    return Response.json({ failing: ['startup-sidecars'], agentDatabases: [
+      { agentId: 'sales-research', code: 'agent-database-inspection-pending' }
+    ] }, { status: 503 });
   }, { startupMs: 0 });
-  await assert.rejects(prospect(null, gateway), /Nenhuma pesquisa foi enviada/);
+  await assert.rejects(prospect(null, gateway), /Nenhuma pesquisa foi enviada.*startup-sidecars.*agent-database-inspection-pending/);
   assert.deepEqual(routes, [['/readyz', undefined]]);
 });
 
