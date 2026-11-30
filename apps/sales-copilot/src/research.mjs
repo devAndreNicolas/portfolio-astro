@@ -175,8 +175,14 @@ export async function research(pool, campaignId, invoke, now = new Date(), disco
   const slot = `research:${campaignId}:${localDay(now)}`;
   await pool.query(`UPDATE agent_runs SET status='failed',failure_code='interrupted',ended_at=$2
     WHERE campaign_id=$1 AND status='running' AND started_at < $2::timestamptz - interval '5 minutes'`, [campaignId, now]);
-  const run = await row(pool, `INSERT INTO agent_runs(id,campaign_id,agent_role,status,started_at,slot)
-    VALUES ($1,$2,'researcher','running',$3,$4) ON CONFLICT (slot) DO NOTHING RETURNING id`, [runId, campaignId, now, slot]);
+  const reserveRun = key => row(pool, `INSERT INTO agent_runs(id,campaign_id,agent_role,status,started_at,slot)
+    VALUES ($1,$2,'researcher','running',$3,$4) ON CONFLICT (slot) DO NOTHING RETURNING id`, [runId, campaignId, now, key]);
+  let run = await reserveRun(slot);
+  if (!run && discovery) {
+    const previous = await row(pool, `SELECT id FROM agent_runs WHERE slot=$1 AND status='failed'
+      AND failure_code IN ('interrupted','invalid_response','provider_failure')`, [slot]);
+    if (previous) run = await reserveRun(`${slot}:retry`);
+  }
   if (!run) return { status: 'already_attempted', written: [] };
   const known = discovery ? (await pool.query(`SELECT DISTINCT g.official_domain FROM opportunities o
     JOIN organizations g ON g.id=o.organization_id WHERE o.campaign_id=$1 AND g.official_domain IS NOT NULL

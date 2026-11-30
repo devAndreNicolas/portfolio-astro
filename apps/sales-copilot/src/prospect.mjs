@@ -39,7 +39,7 @@ export async function prospect(pool, env, destination = null, now = new Date()) 
     message = messages[result.status];
   }
   if (destination && result.status !== 'already_attempted') {
-    await enqueue(pool, 'prospect_digest', `prospect:${destination}:${localDay(now)}`, message, now, { destination });
+    await enqueue(pool, 'prospect_digest', `prospect:${destination}:${localDay(now)}:${result.status}`, message, now, { destination });
   }
   return { ...result, message };
 }

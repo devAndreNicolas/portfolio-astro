@@ -111,7 +111,7 @@ Após autorizar a conta do OpenClaw, reinicie o worker e use `/prospectar` no Di
 pnpm.cmd --filter @portfolio/sales-copilot crm prospect
 ```
 
-O terminal também roda a mesma busca. Com `SALES_AUTOMATIONS=1` e sem campanha personalizada selecionada, o worker executa a campanha padrão nos dias úteis e registra o resultado para o canal configurado. A pesquisa tem uma tentativa por dia. Abra as fontes do dossiê e confirme a evidência antes de aprovar. [Busca nativa do OpenClaw](https://docs.openclaw.ai/tools/web#native-codex-web-search)
+O terminal também roda a mesma busca. Com `SALES_AUTOMATIONS=1` e sem campanha personalizada selecionada, o worker executa a campanha padrão nos dias úteis e registra o resultado para o canal configurado. Há uma rodada por dia, com uma nova tentativa disponível se a primeira falhar por erro técnico. Abra as fontes do dossiê e confirme a evidência antes de aprovar. [Busca nativa do OpenClaw](https://docs.openclaw.ai/tools/web#native-codex-web-search)
 
 ### Configuração e campanhas personalizadas
 
