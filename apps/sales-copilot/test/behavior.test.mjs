@@ -74,6 +74,21 @@ test('Discord ignora outro usuário, outro canal e canal público antes de tocar
   assert.equal(await acceptDiscordCommand(null, publicChannel, settings), false);
 });
 
+test('Discord confirma /prospectar antes da busca e mostra o resultado ao operador', async () => {
+  const settings = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+  const steps = [];
+  const interaction = discordInteraction(settings, {
+    commandName: 'prospectar',
+    deferReply: async ({ flags }) => { assert.equal(flags, 64); steps.push('defer'); },
+    editReply: async ({ content }) => { steps.push(content); }
+  });
+  await acceptDiscordCommand(null, interaction, settings, null, new Date(), async () => {
+    steps.push('busca');
+    return 'Uma oportunidade para revisar';
+  });
+  assert.deepEqual(steps, ['defer', 'busca', 'Uma oportunidade para revisar']);
+});
+
 const testUrl = process.env.SALES_TEST_DATABASE_URL;
 test('Neon: pesquisa, revisão, replay, transação, restart, lembrete e opt-out', { skip: !testUrl }, async () => {
   let pool = database(testUrl);
