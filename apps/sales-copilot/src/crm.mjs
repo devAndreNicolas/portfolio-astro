@@ -100,6 +100,7 @@ export async function leadDetails(db, id) {
       '**Estratégia comercial**',
       `Como o negócio opera · ${strategy.businessModel}`,
       strategy.positioning && `Posicionamento · ${strategy.positioning}`,
+      strategy.audience && `Público · ${strategy.audience}`,
       `Benefício principal · ${strategy.benefit}`,
       ...strategy.complements.map(item => `Complemento · ${item.offer} — ${item.benefit}`),
       `O que validar · ${strategy.validation}`

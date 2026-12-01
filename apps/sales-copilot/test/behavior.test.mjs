@@ -216,12 +216,17 @@ test('gerador usa fato aprovado, valida a saída e trata pedido de não contato'
   const invoke = async (prompt, _session, _env, agent) => {
     assert.equal(agent, 'sales-relationship');
     assert.match(prompt, /recebe inscrições por mensagem/);
-    assert.match(prompt, /um único convite específico/);
+    assert.match(prompt, /um único convite no conjunto/);
+    assert.match(prompt, /qualquer empresa trocando só o nome/);
+    assert.match(prompt, /dois ou três blocos curtos/);
+    assert.match(prompt, /Formação em Engenharia de Software/);
+    assert.match(prompt, /Maceió, AL/);
     assert.match(prompt, /Deixar claro o caminho da inscrição/);
     assert.doesNotMatch(prompt, /Já usa planilha para inscrições/);
-    return { optOut: false, draft: 'Oi! Como vocês organizam os pedidos de inscrição que chegam por mensagem?' };
+    return { optOut: false, draft: 'Oi! Vi que vocês recebem inscrições por mensagem. Tive uma ideia para deixar os passos mais claros para quem se inscreve.\n\nPosso te mostrar como ficaria?' };
   };
-  assert.match(await draftMessage(pool, 'lead', 'inicial', null, env, invoke), /Primeiro contato.*\/contato/s);
+  const initial = await draftMessage(pool, 'lead', 'inicial', null, env, invoke);
+  assert.match(initial, /Primeiro contato.*Mensagem 1.*Mensagem 2.*\/contato/s);
   await assert.rejects(draftMessage(pool, 'lead', 'preco', null, env, invoke), /Escreva em contexto/);
   await assert.rejects(draftMessage(pool, 'lead', 'preco', 'Perguntou valores', env,
     async () => ({ optOut: false, draft: 'Custa R$ 500.' })), /preço/);
@@ -310,7 +315,7 @@ test('prospecção registra descoberta e grava o candidato válido mesmo se outr
   const proposal = { offer: 'Automação de processos', signal: 'atrito', scope: 'Avaliar a rotina de agendamento',
     outreach: 'A recepção precisa conciliar horários manualmente?', questions: ['Qual o volume?', 'Como é a rotina?', 'Onde há retrabalho?'],
     objection: 'Se o volume for baixo, mantenha o fluxo atual.',
-    strategy: { businessModel: 'Pré-avaliação seguida de consulta.', positioning: null,
+    strategy: { businessModel: 'Pré-avaliação seguida de consulta.', positioning: null, audience: 'Pacientes buscando pré-avaliação.',
       benefit: 'A recepção pode receber o pedido com as informações de que precisa.',
       validation: 'Confirmar se os pedidos chegam com informações incompletas.',
       complements: [{ offer: 'Site institucional', benefit: 'Explicar como se preparar para a pré-avaliação.' }] } };

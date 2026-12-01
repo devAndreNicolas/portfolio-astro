@@ -7,7 +7,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { row, transaction } from './db.mjs';
 import { businessUrl, cleanText, InputError, instant, localDay, requireInput } from './input.mjs';
-import { salesPlaybook } from './sales-playbook.mjs';
+import { salesPlaybook, salesSender } from './sales-playbook.mjs';
 
 const runFile = promisify(execFile);
 
@@ -94,6 +94,7 @@ function candidate(input, campaign, now, discovery) {
     strategy = {
       businessModel: cleanText(proposal.businessModel, 'o modelo de negócio', 200),
       positioning: proposal.positioning == null ? null : cleanText(proposal.positioning, 'o posicionamento observado', 160),
+      ...(proposal.audience != null && { audience: cleanText(proposal.audience, 'o público observado', 160) }),
       benefit: cleanText(proposal.benefit, 'o benefício principal', 200),
       validation: cleanText(proposal.validation, 'a hipótese a validar', 180),
       complements: proposal.complements.map(item => {
@@ -267,7 +268,7 @@ async function discoverAndQualify(pool, campaign, runId, now, invoke, known, par
     const result = await invoke(`${guardrails}
 Descubra até ${searchLimit} negócios e organizações locais no recorte indicado. Faça consultas distintas por atividade, tipo de organização e necessidade. Busque empresas, MEIs, autônomos com presença comercial pública, associações, institutos, cooperativas e projetos locais com operação própria. Confirme que atuam na cidade. Use sites institucionais, perfis comerciais públicos no Instagram, registros específicos do OpenStreetMap, portais oficiais de Maceió ou Alagoas, registros do Mapa das OSC, fichas CNES e diretórios setoriais autorizados como o da ANDE-Brasil. Cite a página exata que identifica o negócio e sustenta o fato. websiteUrl só pode ser o site institucional próprio, ou null. Se a fonte apenas identifica a organização, informe observation: null. Procure fatos sobre inscrições, agendamento, cotações, eventos, novas unidades ou uma oferta comercial em andamento. Um botão de WhatsApp isolado é insuficiente. Ignore os negócios conhecidos e continue procurando alternativas. Não invente resultados.
 Parâmetros: ${JSON.stringify({ ...parameters, segmento: segment, ignoreKnown: known.slice(0, 100).map(item => [item.canonical_name, item.official_domain]) })}
-Para negócios promissores, procure como vendem ou operam, exemplos do catálogo, posicionamento e caminho de compra ou atendimento em até uma página adicional. Não use preço como indício de receita ou orçamento para contratar. Retorne apenas JSON com queries (até 6 consultas executadas) e companies (até ${searchLimit} objetos com name comercial, websiteUrl, sourceUrl realmente consultada, observation de até 350 caracteres ou null e businessContext opcional com {observation,sourceUrl} para um fato adicional). Se não conseguiu pesquisar, retorne arrays vazios.`, `${runId}-${segment.id}-discovery`);
+Para negócios promissores, procure como vendem ou operam, exemplos do catálogo, posicionamento, público atendido e caminho de compra ou atendimento em até uma página adicional. Não use preço como indício de receita ou orçamento para contratar. Retorne apenas JSON com queries (até 6 consultas executadas) e companies (até ${searchLimit} objetos com name comercial, websiteUrl, sourceUrl realmente consultada, observation de até 350 caracteres ou null e businessContext opcional com {observation,sourceUrl} para um fato adicional). Se não conseguiu pesquisar, retorne arrays vazios.`, `${runId}-${segment.id}-discovery`);
     requireInput(Array.isArray(result?.companies), 'O agente não entregou a lista de negócios da descoberta.');
     return { segment: segment.id, result };
   });
@@ -339,8 +340,8 @@ Para negócios promissores, procure como vendem ou operam, exemplos do catálogo
   const qualifications = groups.length ? await runProspectBatches(groups, async group => {
     const qualified = await invoke(`${guardrails}
 ${salesPlaybook}
-Qualifique somente os fatos já coletados. Um WhatsApp sozinho não é problema. Priorize mudanças recentes ou pedidos públicos ligados à oferta. Use o ID fornecido. Em scope, descreva a entrega principal. Em outreach, escreva a primeira mensagem de WhatsApp, sem links nem campos em aberto. Use strategy com businessModel (até 200 caracteres), positioning (até 160 ou null), benefit (benefício principal em até 200), validation (hipótese a confirmar em até 180) e complements (de zero a dois itens com offer do catálogo e benefit de até 160). Trabalhe com ofertas do catálogo e trate analytics, integrações ou privacidade como componentes possíveis de um escopo, sem alegar que faltam.
-Dados: ${JSON.stringify({ ...parameters, companies: group.companies })}
+Qualifique somente os fatos já coletados. Um WhatsApp sozinho não é problema. Priorize mudanças recentes ou pedidos públicos ligados à oferta. Use o ID fornecido. Em scope, descreva a entrega principal. Em outreach, escreva a abordagem inicial de WhatsApp em dois ou três blocos separados por linhas em branco, sem links nem campos em aberto. Use strategy com businessModel (até 200 caracteres), positioning e audience (até 160 ou null cada), benefit (benefício principal em até 200), validation (hipótese a confirmar em até 180) e complements (de zero a dois itens com offer do catálogo e benefit de até 160). Trabalhe com ofertas do catálogo e trate analytics, integrações ou privacidade como componentes possíveis de um escopo, sem alegar que faltam.
+Dados: ${JSON.stringify({ ...parameters, sender: salesSender, companies: group.companies })}
 Retorne apenas JSON com candidates. Cada item tem id (inteiro), offer (texto exato do catálogo), signal (atrito, mudanca, demanda_publica), scope e outreach (até 400 caracteres cada), questions (3 a 5 perguntas de até 160 caracteres) e objection (objeção e resposta em até 300 caracteres). Retorne todos os que tiverem uma hipótese específica, até ${group.companies.length} propostas. Devolva candidates: [] se os fatos forem insuficientes.`, `${runId}-${group.segment.id}-qualification`);
     requireInput(Array.isArray(qualified?.candidates), 'O agente não entregou a lista da qualificação.');
     return { qualified, companies: group.companies };
@@ -415,8 +416,9 @@ export async function research(pool, campaignId, invoke, now = new Date(), disco
       return { ...(await discoverAndQualify(pool, campaign, runId, now, invoke, known, parameters, guardrails, segments)), runId };
     }
     const payload = await invoke(`${guardrails} Use somente o navegador dedicado e domínios listados, até duas páginas por empresa. Use o catálogo fornecido, sem preços ou promessas. Não conclua ausência de site. Incertezas devem ficar como hypothesis ou unknown.
-Parâmetros: ${JSON.stringify({ ...parameters, sources: campaign.source_allowlist_json, limit: campaign.max_daily_businesses, now: now.toISOString() })}
-Retorne exclusivamente JSON com candidates (array). Cada item contém name, sourceUrl (URL estável da empresa), websiteUrl (URL oficial ou null), offer, evidence (array de {claim,url,observedAt,status}), scope, outreach, questions (3 a 5) e objection (objeção e resposta em uma string).`, runId);
+${salesPlaybook}
+Parâmetros: ${JSON.stringify({ ...parameters, sender: salesSender, sources: campaign.source_allowlist_json, limit: campaign.max_daily_businesses, now: now.toISOString() })}
+Retorne exclusivamente JSON com candidates (array). Cada item contém name, sourceUrl (URL estável da empresa), websiteUrl (URL oficial ou null), offer, evidence (array de {claim,url,observedAt,status}), scope, outreach (até 400 caracteres em dois ou três blocos de WhatsApp separados por linhas em branco), questions (3 a 5) e objection (objeção e resposta em uma string).`, runId);
     return { status: 'succeeded', written: await importResearch(pool, campaignId, payload, now, runId) };
   } catch (error) {
     const quota = /quota|rate.limit|usage.limit/i.test([error.message, error.stdout, error.stderr].join(' '));
