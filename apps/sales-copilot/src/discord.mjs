@@ -1,10 +1,11 @@
 import {
-  ApplicationCommandOptionType, ChannelType, Client, Events, GatewayIntentBits, MessageFlags, PermissionFlagsBits
+  ApplicationCommandOptionType, ButtonStyle, ChannelType, Client, ComponentType, Events, GatewayIntentBits,
+  MessageFlags, PermissionFlagsBits, TextInputStyle, escapeMarkdown
 } from 'discord.js';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { command } from './crm.mjs';
+import { command, leadDetails, leadPage, reviewLead, salesStages, stageLabel } from './crm.mjs';
 import { transaction } from './db.mjs';
-import { InputError, requireInput } from './input.mjs';
+import { businessUrl, InputError, requireInput } from './input.mjs';
 import { messageScenarios } from './relationship.mjs';
 
 const destination = 'owner_discord';
@@ -67,10 +68,130 @@ function isPrivateChannel(channel, settings) {
     && channel.permissionsFor(channel.guild.roles.everyone)?.has(PermissionFlagsBits.ViewChannel) === false;
 }
 
+const noMentions = { parse: [] };
+const label = content => ({ type: ComponentType.TextDisplay, content });
+const actionRow = components => ({ type: ComponentType.ActionRow, components });
+const button = (text, style, custom_id, emoji) => ({
+  type: ComponentType.Button, label: text, style, custom_id, ...(emoji && { emoji: { name: emoji } })
+});
+const idPattern = /^[a-z0-9-]{1,36}$/i;
+const messageChoices = Object.entries(messageScenarios)
+  .filter(([value]) => value !== 'inicial').map(([value, [name]]) => ({ label: name, value }));
+
+async function leadCards(db, page, run, draftEnabled, heading = '', notice = '') {
+  const scope = run ?? 'all';
+  const { leads, hasMore } = await leadPage(db, page, { size: 4, run });
+  const cards = leads.map(lead => {
+    const action = (kind, extra = '') => `sc:${kind}:${scope}:${page}:${lead.id}${extra}`;
+    const buttons = [button('Dossiê', ButtonStyle.Secondary, action('info'))];
+    if (lead.stage === 'needs_review') {
+      if (lead.evidence_id && lead.source_url) {
+        try {
+          const url = businessUrl(lead.source_url).href;
+          buttons.unshift({ type: ComponentType.Button, style: ButtonStyle.Link, label: 'Fonte', url });
+          buttons.push(button('Aprovar', ButtonStyle.Success, action('approve', `:${lead.evidence_id.slice(0, 10)}`), '✅'));
+        } catch (error) {
+          if (!(error instanceof InputError)) throw error;
+        }
+      }
+      buttons.push(button('Rejeitar', ButtonStyle.Danger, action('reject'), '✖️'));
+    }
+    if (draftEnabled && lead.stage === 'ready_for_contact') {
+      buttons.push(button('Mensagem', ButtonStyle.Primary, action('first'), '💬'));
+    } else if (draftEnabled && salesStages.includes(lead.stage)) {
+      buttons.push(button('Mensagem', ButtonStyle.Primary, action('scenarios'), '💬'));
+    }
+    const title = escapeMarkdown(lead.canonical_name.replace(/\s+/g, ' '));
+    const description = escapeMarkdown([lead.offer_type, stageLabel[lead.stage], lead.priority_score != null && `Prioridade ${lead.priority_score}/100`].filter(Boolean).join(' · '));
+    return { type: ComponentType.Container, components: [
+      label(`**${title}**\n${description}${lead.claim ? `\n${escapeMarkdown(lead.claim)}` : ''}`),
+      actionRow(buttons)
+    ] };
+  });
+  const nav = [];
+  if (page > 1) nav.push(button('Anterior', ButtonStyle.Secondary, `sc:page:${scope}:${page - 1}`));
+  if (hasMore) nav.push(button('Próxima', ButtonStyle.Primary, `sc:page:${scope}:${page + 1}`));
+  const [title, ...summary] = (heading || (run ? 'Resultados desta prospecção' : 'Oportunidades ativas')).split('\n');
+  return { flags: MessageFlags.IsComponentsV2, allowedMentions: noMentions, components: [
+    label([`**${title}**`, ...summary, `Página ${page}`, notice].filter(Boolean).join('\n')),
+    ...cards,
+    ...(!cards.length ? [label('Nenhuma oportunidade nesta página.')] : []),
+    ...(nav.length ? [actionRow(nav)] : [])
+  ] };
+}
+
+async function replyText(interaction, text) {
+  const [first, ...rest] = messageParts(text);
+  await interaction.editReply(first);
+  for (const part of rest) await interaction.followUp({ ...part, flags: MessageFlags.Ephemeral });
+}
+
+async function acceptLeadComponent(pool, interaction, draft, now) {
+  const [, action, scope, pageValue, id, extra] = interaction.customId.split(':');
+  const run = scope === 'all' ? null : scope;
+  const page = Number(pageValue);
+  const identityOk = scope && idPattern.test(scope) && Number.isInteger(page) && page >= 1 && page <= 1000;
+  if (!identityOk || (action !== 'page' && (!id || !idPattern.test(id)))) return false;
+  if (interaction.isStringSelectMenu?.() && action === 'select') {
+    const scenario = interaction.values[0];
+    if (!messageChoices.some(choice => choice.value === scenario)) return false;
+    await interaction.showModal({
+      custom_id: `sc:draft:${scope}:${page}:${id}:${scenario}`,
+      title: 'Mensagem de WhatsApp',
+      components: [{ type: ComponentType.Label, label: 'Contexto da conversa',
+        description: 'Resuma o que aconteceu, sem dados pessoais.',
+        component: { type: ComponentType.TextInput, custom_id: 'contexto', style: TextInputStyle.Paragraph, max_length: 420,
+          required: ['interesse', 'duvida', 'objecao', 'preco', 'recusa'].includes(scenario) } }]
+    });
+    return true;
+  }
+  if (interaction.isButton?.() && ['approve', 'reject', 'page'].includes(action)) {
+    await interaction.deferUpdate();
+    let notice = '';
+    try {
+      if (action !== 'page') {
+        await transaction(pool, db => reviewLead(db, id, action, extra, now, `discord:${interaction.id}`));
+        notice = action === 'approve' ? 'Oportunidade aprovada.' : 'Oportunidade rejeitada e removida da fila.';
+      }
+    } catch (error) {
+      if (!(error instanceof InputError)) {
+        await interaction.followUp({ content: 'Falha ao atualizar a oportunidade. Confira a fila e tente novamente.', flags: MessageFlags.Ephemeral });
+        throw error;
+      }
+      notice = error.message;
+    }
+    await interaction.editReply(await leadCards(pool, page, run, Boolean(draft), '', notice));
+    return true;
+  }
+  if (interaction.isButton?.() && action === 'scenarios') {
+    await interaction.reply({ content: 'Escolha a situação da conversa.', flags: MessageFlags.Ephemeral, allowedMentions: noMentions,
+      components: [actionRow([{ type: ComponentType.StringSelect, custom_id: `sc:select:${scope}:${page}:${id}`,
+        placeholder: 'Selecionar situação', options: messageChoices }])] });
+    return true;
+  }
+  const isDraft = (interaction.isButton?.() && action === 'first') || (interaction.isModalSubmit?.() && action === 'draft');
+  if (!isDraft && !(interaction.isButton?.() && action === 'info')) return false;
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  try {
+    if (isDraft) requireInput(draft, 'O gerador de mensagens precisa do agente de relacionamento configurado.');
+    const text = isDraft
+      ? await draft(id, action === 'first' ? 'inicial' : extra, action === 'draft' ? interaction.fields.getTextInputValue('contexto') : null)
+      : await leadDetails(pool, id);
+    await replyText(interaction, text);
+  } catch (error) {
+    await replyText(interaction, error instanceof InputError ? error.message : 'Falha temporária ao abrir a ação. Tente novamente.');
+    if (!(error instanceof InputError)) throw error;
+  }
+  return true;
+}
+
 export async function acceptDiscordCommand(pool, interaction, settings, interpret, now = new Date(), discover = null, draft = null) {
-  if (!interaction.isChatInputCommand() || interaction.guildId !== settings.guild ||
+  if (interaction.guildId !== settings.guild ||
     interaction.channelId !== settings.channel || interaction.user.id !== settings.owner ||
     !isPrivateChannel(interaction.channel, settings)) return false;
+  if (!interaction.isChatInputCommand()) {
+    return interaction.customId?.startsWith('sc:') ? acceptLeadComponent(pool, interaction, draft, now) : false;
+  }
   const verb = interaction.commandName;
   if (!Object.hasOwn(definitions, verb)) return false;
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
@@ -78,7 +199,16 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
   try {
     if (verb === 'prospectar') {
       requireInput(discover, 'A pesquisa ainda não foi configurada neste worker.');
-      response = await discover();
+      const outcome = await discover();
+      if (outcome?.reviewSummary && idPattern.test(outcome.runId)) {
+        await interaction.editReply(await leadCards(pool, 1, outcome.runId, Boolean(draft), outcome.reviewSummary));
+        return true;
+      }
+      response = typeof outcome === 'string' ? outcome : outcome.message;
+    } else if (verb === 'leads') {
+      const page = interaction.options.get('pagina')?.value ?? 1;
+      await interaction.editReply(await leadCards(pool, page, null, Boolean(draft)));
+      return true;
     } else if (verb === 'mensagem') {
       requireInput(draft, 'O gerador de mensagens precisa do agente de relacionamento configurado.');
       const values = ['id', 'situacao', 'contexto'].map(name => interaction.options.get(name)?.value);
@@ -108,9 +238,7 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
     }
     response = error.message;
   }
-  const [first, ...rest] = messageParts(response);
-  await interaction.editReply(first);
-  for (const part of rest) await interaction.followUp({ ...part, flags: MessageFlags.Ephemeral });
+  await replyText(interaction, response);
   return true;
 }
 

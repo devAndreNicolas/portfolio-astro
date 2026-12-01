@@ -111,8 +111,90 @@ test('Discord oferece guia e usa primeiro contato como padrão em /mensagem', as
       assert.deepEqual(args, ['lead', 'inicial', undefined]);
       return 'Mensagem para revisar';
     });
-  assert.match(replies[0], /\/aprovar.*\/mensagem/s);
+  assert.match(replies[0], /\*\*Aprovar\*\*.*\*\*Mensagem\*\*/s);
   assert.equal(replies[1], 'Mensagem para revisar');
+});
+
+test('cards do Discord aprovam a evidência exibida, geram mensagem e rejeitam na própria fila', async () => {
+  const settings = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+  const leads = ['lead-a', 'lead-b'].map(id => ({ id, stage: 'needs_review', canonical_name: id, offer_type: 'Site',
+    evidence_id: `0123456789-evidence-${id}`, claim: 'Fato publicado.', source_url: 'https://example.com/' }));
+  let selected;
+  let verified;
+  const query = async (sql, params) => {
+    if (sql.includes('LEFT JOIN LATERAL')) return { rows: leads.filter(lead => lead.stage !== 'discarded') };
+    if (params?.[0]?.startsWith?.('lead-')) selected = leads.find(lead => lead.id === params[0]);
+    if (sql.includes('left(id,10)')) {
+      return { rows: selected?.evidence_id.startsWith(params[1]) ? [{ id: selected.evidence_id }] : [] };
+    }
+    if (sql.includes('SELECT organization_id')) return { rows: [{ organization_id: 'org' }] };
+    if (sql.includes('SELECT stage,organization_id')) return { rows: [selected] };
+    if (sql.includes('UPDATE evidence')) { verified = params[0]; return { rowCount: 1 }; }
+    if (sql.includes('UPDATE opportunities SET stage=$2')) selected.stage = params[1];
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  let shown;
+  let drafted;
+  const draft = async (...args) => { drafted = args; return 'Texto para revisar'; };
+  const click = customId => discordInteraction(settings, {
+    customId, id: 'click-id', isChatInputCommand: () => false, isButton: () => true,
+    deferUpdate: async () => {}, deferReply: async () => {}, editReply: async payload => { shown = payload; }
+  });
+  const run = interaction => acceptDiscordCommand(pool, interaction, settings, null, new Date(), null, draft);
+  const buttons = () => shown.components.flatMap(card => card.components?.flatMap(row => row.components ?? []) ?? []);
+  await run(discordInteraction(settings, { commandName: 'leads', options: { get: () => null },
+    deferReply: async () => {}, editReply: async payload => { shown = payload; } }));
+  assert.equal(shown.flags, 32768);
+  assert.equal(buttons().find(button => button.label === 'Fonte').url, 'https://example.com/');
+  const approve = buttons().find(button => button.label === 'Aprovar').custom_id;
+  assert.equal(await run({ ...click(approve), user: { id: 'other' } }), false);
+  const staleReject = buttons().find(button => button.label === 'Rejeitar').custom_id;
+  await run(click(approve));
+  assert.equal(verified, leads[0].evidence_id);
+  assert.equal(leads[0].stage, 'ready_for_contact');
+  await run(click(staleReject));
+  assert.equal(leads[0].stage, 'ready_for_contact');
+  const message = buttons().find(button => button.label === 'Mensagem').custom_id;
+  const reject = buttons().find(button => button.label === 'Rejeitar').custom_id;
+  await run(click(message));
+  assert.deepEqual(drafted, ['lead-a', 'inicial', null]);
+  assert.equal(shown.content, 'Texto para revisar');
+  await run(click(reject));
+  assert.equal(leads[1].stage, 'discarded');
+  assert.equal(buttons().some(button => button.custom_id?.includes('lead-b')), false);
+});
+
+test('/prospectar pagina a própria rodada e o botão Mensagem abre a situação e o contexto', async () => {
+  const settings = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+  const round = '550e8400-e29b-41d4-a716-446655440000';
+  const leadId = '48de3f3d-05eb-4d92-a14d-82021dabce88';
+  let shown;
+  let drafted;
+  const pool = { query: async (sql, params) => {
+    assert.match(sql, /generated_by_run_id/);
+    assert.equal(params[2], round);
+    const leads = [{ id: leadId, stage: 'contacted', canonical_name: 'Lead', offer_type: 'Site' }];
+    return { rows: params[1] === 0 ? Array.from({ length: 5 }, (_, index) => ({ ...leads[0], id: `lead-${index}` })) : leads };
+  } };
+  const save = async payload => { shown = payload; };
+  const draft = async (...args) => { drafted = args; return 'Mensagem de teste.'; };
+  const handle = overrides => acceptDiscordCommand(pool, discordInteraction(settings, {
+    deferReply: async () => {}, deferUpdate: async () => {}, editReply: save, reply: save, showModal: save, ...overrides
+  }), settings, null, new Date(), async () => ({ runId: round, reviewSummary: 'Novas oportunidades\nResumo.' }), draft);
+  await handle({ commandName: 'prospectar' });
+  const next = shown.components.at(-1).components.find(item => item.label === 'Próxima');
+  await handle({ customId: next.custom_id, isChatInputCommand: () => false, isButton: () => true });
+  assert.match(shown.components[0].content, /Página 2/);
+  const message = shown.components[1].components[1].components.find(item => item.label === 'Mensagem');
+  await handle({ customId: message.custom_id, isChatInputCommand: () => false, isButton: () => true });
+  const select = shown.components[0].components[0];
+  await handle({ customId: select.custom_id, isChatInputCommand: () => false, isStringSelectMenu: () => true, values: ['preco'] });
+  assert.ok(shown.custom_id.length <= 100);
+  assert.equal(shown.components[0].component.required, true);
+  await handle({ customId: shown.custom_id, isChatInputCommand: () => false, isModalSubmit: () => true,
+    fields: { getTextInputValue: () => 'Perguntou o preço' } });
+  assert.deepEqual(drafted, [leadId, 'preco', 'Perguntou o preço']);
 });
 
 test('gerador usa fato aprovado, valida a saída e trata pedido de não contato', async () => {

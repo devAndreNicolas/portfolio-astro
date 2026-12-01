@@ -31,14 +31,16 @@ export async function prospect(pool, gateway, destination = null, manual = false
     WHERE id=$1 AND max_daily_businesses < $2`, [campaignId, region.limit]);
   const result = await research(pool, campaignId, gateway.complete, now, true, manual, segments);
   let message;
+  let reviewSummary;
   if (result.status === 'succeeded') {
     const summary = `${result.reviewed} negócios e organizações inéditos com fonte • ${result.submitted} propostas válidas • ${result.repeated} repetidos • ${result.rejected + result.discoveryRejected} descartes na validação.` +
       (result.incomplete ? ` ${result.incomplete} lote(s) não concluído(s).` : '');
     const { rows } = await pool.query(`SELECT o.id,o.offer_type,o.priority_score,g.canonical_name
       FROM opportunities o JOIN organizations g ON g.id=o.organization_id
       WHERE o.id=ANY($1::text[]) ORDER BY o.priority_score DESC,g.canonical_name`, [result.written]);
+    if (rows.length) reviewSummary = `${rows.length} oportunidades de Maceió para revisar.\n${summary}`;
     message = rows.length
-      ? [`${rows.length} oportunidades de Maceió para revisar.\n${summary}\nAbra um /lead para conferir a fonte e gerar a primeira mensagem. Veja o fluxo em /guia.`,
+      ? [`${reviewSummary}\nAbra um /lead para conferir a fonte e gerar a primeira mensagem. Veja o fluxo em /guia.`,
         ...rows.map(lead => `${lead.canonical_name} • ${lead.offer_type} • prioridade ${lead.priority_score}/100\n/lead ${lead.id}`)].join('\n\n')
       : result.submitted
         ? `${summary}\nTodas as propostas válidas já estavam no CRM ou foram bloqueadas.`
@@ -63,5 +65,5 @@ export async function prospect(pool, gateway, destination = null, manual = false
   if (destination && !['already_attempted', 'research_running'].includes(result.status)) {
     await enqueue(pool, 'prospect_digest', `prospect:${destination}:${result.runId ?? localDay(now)}:${result.status}`, message, now, { destination });
   }
-  return { ...result, message };
+  return { ...result, message, reviewSummary };
 }

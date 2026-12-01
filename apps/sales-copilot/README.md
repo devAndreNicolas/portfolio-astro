@@ -6,14 +6,14 @@ CRM de uso individual com terminal, Telegram ou Discord, worker local e Postgres
 
 Rode `pnpm.cmd --filter @portfolio/sales-copilot crm run` na raiz do projeto. No canal privado, use `/guia` para o passo a passo ou `/ajuda` para a lista de comandos.
 
-1. **Buscar.** Use `/prospectar` e aguarde o resultado no Discord. Se a fila já tem negócios, abra `/leads`. O campo `pagina` mostra as próximas páginas.
-2. **Revisar.** Copie o ID da oportunidade para `/lead`. Abra a fonte e confirme se o fato ainda está publicado. Se ela sustentar a abordagem, use `/aprovar` com os campos `id` e `evidencia`. O ID da evidência aparece abaixo da fonte. Use `/descartar` quando a oportunidade não fizer sentido.
-3. **Abordar.** Use `/mensagem` com o mesmo ID. O padrão é **Primeiro contato**. O agente usa a fonte aprovada para escrever uma mensagem curta com uma pergunta específica. Revise, copie e envie pelo WhatsApp Business.
+1. **Buscar.** Use `/prospectar` para ver os resultados da rodada ou `/leads` para abrir a fila. Use **Anterior** e **Próxima** para navegar.
+2. **Revisar.** Leia a evidência no card. Use **Fonte** para abrir a página original e **Dossiê** para ver o contexto. Clique em **Aprovar** se o fato sustentar a abordagem ou em **Rejeitar** para tirar a oportunidade da fila.
+3. **Abordar.** Clique em **Mensagem** no card aprovado. O agente usa a evidência aprovada para escrever o primeiro contato. Revise, copie e envie pelo WhatsApp Business.
 4. **Acompanhar.** Depois de enviar, preencha `/contato` com a data do próximo passo e um resumo breve. Por exemplo, use `2026-12-05T09:00-03:00` e *Perguntei como organizam os pedidos de orçamento*. Use `/hoje` para ver o que está vencido ou próximo.
 
 ### O que fazer depois do primeiro contato
 
-Em `/mensagem`, selecione a situação e inclua um resumo sem dados pessoais no campo `contexto` quando a resposta da pessoa for importante. O agente usa o histórico do lead e esse contexto para criar a mensagem. O sistema confere o formato e bloqueia links, preços, campos em aberto e promessas explícitas detectadas. Revise a precisão e o tom antes do envio.
+Clique em **Mensagem** no card de uma oportunidade já contatada, selecione a situação e acrescente o contexto da conversa. O agente usa o histórico do lead e esse contexto para criar a mensagem. O sistema confere o formato e bloqueia links, preços, campos em aberto e promessas explícitas detectadas. Revise a precisão e o tom antes do envio. O comando `/mensagem` também está disponível.
 
 | O que aconteceu | O que usar no Discord |
 | --- | --- |
@@ -141,7 +141,7 @@ $patch = (Resolve-Path 'apps/sales-copilot/openclaw-gateway.patch.json').Path
 pnpm.cmd --filter @portfolio/sales-copilot crm claw config patch --file $patch
 ```
 
-Após autorizar a conta do OpenClaw, inicie `crm run`. O worker deixa o Discord disponível e prepara o Gateway em segundo plano. Quando o terminal mostrar **Gateway OpenClaw pronto**, use `/prospectar` no Discord. A campanha padrão de Maceió busca até 48 negócios e organizações em quatro recortes e pode gerar até 24 novos dossiês por rodada. Ela inclui empresas, MEIs, autônomos, associações, institutos, cooperativas e projetos locais. A fila fica em `/leads`, com 15 resultados por página, e os dossiês ficam em `/lead`.
+Após autorizar a conta do OpenClaw, inicie `crm run`. O worker deixa o Discord disponível e prepara o Gateway em segundo plano. Quando o terminal mostrar **Gateway OpenClaw pronto**, use `/prospectar` no Discord. A campanha padrão de Maceió busca até 48 negócios e organizações em quatro recortes e pode gerar até 24 novos dossiês por rodada. Ela inclui empresas, MEIs, autônomos, associações, institutos, cooperativas e projetos locais. Os resultados ficam em cards paginados no Discord, com a fila completa em `/leads`.
 
 ```powershell
 pnpm.cmd --filter @portfolio/sales-copilot crm prospect

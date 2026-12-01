@@ -97,7 +97,7 @@ export async function runWorker(pool, settings, env, signal) {
       gateway ? async () => {
         const outcome = await prospect(pool, gateway, null, true);
         gatewayReady = true;
-        return outcome.message;
+        return outcome;
       } : null, interpretationEnabled ? async (id, scenario, context) => {
         try {
           return await draftMessage(pool, id, scenario, context, env, gateway.complete);

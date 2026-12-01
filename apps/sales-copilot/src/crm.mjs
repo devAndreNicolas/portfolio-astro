@@ -3,9 +3,9 @@ import { row } from './db.mjs';
 import { cleanText, formatDate, instant, requireInput } from './input.mjs';
 
 const terminal = ['won', 'lost', 'discarded', 'opted_out'];
-const salesStages = ['contacted', 'talking', 'nurture', 'proposal', 'negotiation', 'no_response', 'discovery'];
+export const salesStages = ['contacted', 'talking', 'nurture', 'proposal', 'negotiation', 'no_response', 'discovery'];
 const active = "o.stage NOT IN ('won','lost','discarded','opted_out')";
-const stageLabel = {
+export const stageLabel = {
   discovered: 'Descoberto', researching: 'Em pesquisa', needs_review: 'Confira a fonte',
   qualified: 'Qualificado', ready_for_contact: 'Pronto para abordar', contacted: 'Contato enviado',
   talking: 'Em conversa', nurture: 'Retorno agendado', proposal: 'Proposta enviada',
@@ -36,12 +36,12 @@ const help = [
 
 const guide = [
   '**Comece por aqui**',
-  '1. Use `/prospectar` para buscar negócios novos ou `/leads` para ver a fila atual. Volte a ela com `/leads pagina:2` quando houver outras páginas.',
-  '2. Abra `/lead` com o ID da oportunidade. Confira a fonte e use `/aprovar` com os IDs da oportunidade e da evidência. Use `/descartar` se o negócio não fizer sentido.',
-  '3. Use `/mensagem` com o ID. A situação padrão é **Primeiro contato**. Revise o texto, copie e envie pelo seu WhatsApp Business.',
+  '1. Use `/prospectar` para buscar negócios novos ou `/leads` para abrir a fila. Use **Anterior** e **Próxima** para navegar.',
+  '2. Confira a evidência no card. Use **Fonte** para abrir a página, **Aprovar** para avançar ou **Rejeitar** para tirar da fila.',
+  '3. Clique em **Mensagem** no card aprovado. Revise o texto do agente, copie e envie pelo WhatsApp Business.',
   '4. Depois de enviar, use `/contato` com um resumo e a próxima data. `/hoje` mostra o que precisa de atenção.',
   '**Quando a conversa avançar**',
-  'Use `/mensagem` e escolha a situação para gerar um texto com o histórico e o contexto que você informou. Use `/interpretar` quando quiser ajuda para entender uma resposta e decidir o próximo passo.',
+  'Use **Mensagem** no card para escolher a situação e informar o contexto da conversa. Use `/interpretar` quando quiser ajuda para entender uma resposta e decidir o próximo passo.',
   'Registre a conversa com `/resposta`, mude o lembrete com `/followup` ou registre a proposta com `/proposta`. Use `/parar` se a pessoa pedir para encerrar o contato.',
   'Para datas, use o formato `2026-12-05T09:00-03:00`. Veja a lista de comandos em `/ajuda`.'
 ].join('\n');
@@ -64,7 +64,7 @@ export async function summary(db, now) {
   return `Últimos 7 dias\nEmpresas descobertas: ${metrics.discovered}\nOportunidades com contato manual: ${metrics.contacted}\nOportunidades com resposta: ${metrics.replied}\nPropostas registradas: ${metrics.proposals}\nNegócios ganhos: ${metrics.won}`;
 }
 
-async function leadDetails(db, id) {
+export async function leadDetails(db, id) {
   const lead = await row(db, `SELECT o.id,o.stage,o.offer_type,o.next_action_at,o.priority_score,g.canonical_name,d.content_json,
       EXISTS (SELECT 1 FROM suppression_list s WHERE s.organization_id=g.id) AS suppressed
     FROM opportunities o JOIN organizations g ON g.id=o.organization_id
@@ -105,7 +105,7 @@ async function cancelTasks(db, ids) {
     )) AND status IN ('pending','processing')`, [ids]);
 }
 
-async function change(db, verb, id, args, now, eventId) {
+async function change(db, verb, id, args, now, eventId, reviewOnly = false) {
   const identity = await row(db, 'SELECT organization_id FROM opportunities WHERE id=$1', [id]);
   requireInput(identity, 'Use o ID exato da oportunidade em /leads.');
   const org = identity.organization_id;
@@ -122,6 +122,7 @@ async function change(db, verb, id, args, now, eventId) {
     return 'Pedido de não contato registrado para a empresa.';
   }
   requireInput(lead && !terminal.includes(lead.stage), 'A oportunidade já está encerrada.');
+  if (reviewOnly) requireInput(lead.stage === 'needs_review', 'Essa oportunidade já saiu da revisão.');
   requireInput(!(await row(db, 'SELECT id FROM suppression_list WHERE organization_id=$1', [org])),
     'A empresa tem pedido de não contato registrado.');
 
@@ -194,6 +195,31 @@ async function change(db, verb, id, args, now, eventId) {
   return `Atualizado. ${title} em ${formatDate(next)} (Maceió).${suggestion}`;
 }
 
+export async function reviewLead(db, id, action, evidenceKey, now, eventId) {
+  if (action === 'reject') {
+    return change(db, 'descartar', id, 'confirmar Descartada na triagem do Discord.', now, eventId, true);
+  }
+  requireInput(action === 'approve', 'Ação de revisão inválida.');
+  const { rows } = await db.query(`SELECT id FROM evidence WHERE opportunity_id=$1 AND left(id,10)=$2
+    AND observation_status IN ('hypothesis','unknown') LIMIT 2`, [id, evidenceKey]);
+  requireInput(rows.length === 1, 'A evidência deste card mudou. Confira a lista atualizada.');
+  return change(db, 'aprovar', id, rows[0].id, now, eventId, true);
+}
+
+export async function leadPage(db, page, { size = 15, run = null } = {}) {
+  requireInput(Number.isSafeInteger(page) && page >= 1 && page <= 1000, 'Informe uma página de 1 a 1000.');
+  const { rows } = await db.query(`SELECT o.id,o.stage,g.canonical_name,o.offer_type,o.priority_score,
+      e.id AS evidence_id,e.claim,e.source_url
+    FROM opportunities o JOIN organizations g ON g.id=o.organization_id
+    LEFT JOIN LATERAL (SELECT id,claim,source_url FROM evidence
+      WHERE opportunity_id=o.id AND observation_status IN ('hypothesis','unknown')
+      ORDER BY observed_at DESC,id LIMIT 1) e ON o.stage='needs_review'
+    WHERE ${active} ${run ? 'AND EXISTS (SELECT 1 FROM dossiers d WHERE d.opportunity_id=o.id AND d.generated_by_run_id=$3)' : ''}
+    ORDER BY o.priority_score DESC NULLS LAST,o.next_action_at NULLS LAST,o.id LIMIT $1 OFFSET $2`,
+  [size + 1, (page - 1) * size, ...(run ? [run] : [])]);
+  return { leads: rows.slice(0, size), hasMore: rows.length > size && page < 1000 };
+}
+
 async function audit(db, id, action, now) {
   await db.query(`INSERT INTO audit_events(id,entity_type,entity_id,action,actor_type,occurred_at)
     VALUES ($1,'opportunity',$2,$3,'owner',$4)`, [randomUUID(), id, action, now]);
@@ -214,16 +240,12 @@ export async function command(db, text, now = new Date(), eventId = null) {
     }
     case 'leads': {
       const page = id ? Number(id) : 1;
-      requireInput(!args && Number.isSafeInteger(page) && page >= 1 && page <= 1000, 'Informe uma página de 1 a 1000.');
-      const pageSize = 15;
-      const { rows } = await db.query(`SELECT o.id,o.stage,g.canonical_name,o.offer_type FROM opportunities o
-        JOIN organizations g ON g.id=o.organization_id WHERE ${active}
-        ORDER BY o.priority_score DESC NULLS LAST,o.next_action_at NULLS LAST,o.id LIMIT $1 OFFSET $2`,
-      [pageSize + 1, (page - 1) * pageSize]);
-      if (!rows.length) return page === 1 ? 'Nenhuma oportunidade ativa.' : 'Nenhuma oportunidade nesta página.';
+      requireInput(!args, 'Informe somente o número da página.');
+      const { leads, hasMore } = await leadPage(db, page);
+      if (!leads.length) return page === 1 ? 'Nenhuma oportunidade ativa.' : 'Nenhuma oportunidade nesta página.';
       return [
-        ...rows.slice(0, pageSize).map(lead => `${lead.canonical_name} • ${stageLabel[lead.stage] ?? lead.stage} • ${lead.offer_type}\n${lead.id}`),
-        ...(rows.length > pageSize && page < 1000 ? [`Mais oportunidades em /leads pagina:${page + 1}`] : [])
+        ...leads.map(lead => `${lead.canonical_name} • ${stageLabel[lead.stage] ?? lead.stage} • ${lead.offer_type}\n${lead.id}`),
+        ...(hasMore ? [`Mais oportunidades em /leads pagina:${page + 1}`] : [])
       ].join('\n');
     }
     case 'aprovar':
