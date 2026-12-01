@@ -35,6 +35,9 @@ const definitions = {
   parar: ['Registrar pedido de não contato', id],
   resumo: ['Atividade comercial nos últimos sete dias'],
   prospectar: ['Pesquisar e priorizar oportunidades reais de Maceió'],
+  avaliar: ['Pesquisar um negócio específico e colocar a oportunidade em revisão',
+    { ...option('negocio', 'Nome público do negócio'), max_length: 160 },
+    { ...option('link', 'Site ou perfil público em HTTPS', ApplicationCommandOptionType.String, false), max_length: 1500 }],
   mensagem: ['Gerar uma mensagem de WhatsApp para revisar', id,
     { ...option('situacao', 'Situação da conversa', ApplicationCommandOptionType.String, false),
       choices: Object.entries(messageScenarios).map(([value, [name]]) => ({ name, value })) },
@@ -230,11 +233,20 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let response;
   try {
-    if (verb === 'prospectar') {
+    if (verb === 'prospectar' || verb === 'avaliar') {
       requireInput(discover, 'A pesquisa ainda não foi configurada neste worker.');
-      const outcome = await discover();
+      const target = verb === 'avaliar' ? {
+        name: interaction.options.get('negocio')?.value,
+        url: interaction.options.get('link')?.value
+      } : undefined;
+      const outcome = await discover(target);
       if (outcome?.reviewSummary && idPattern.test(outcome.runId)) {
         await interaction.editReply(await leadCards(pool, 1, outcome.runId, Boolean(draft), outcome.reviewSummary));
+        return true;
+      }
+      if (outcome?.existingId && idPattern.test(outcome.existingId)) {
+        await interaction.editReply({ content: outcome.message, allowedMentions: noMentions,
+          components: [actionRow([button('Abrir dossiê', ButtonStyle.Secondary, `sc:info:all:1:${outcome.existingId}`)])] });
         return true;
       }
       response = typeof outcome === 'string' ? outcome : outcome.message;
@@ -298,7 +310,7 @@ export async function connectDiscord(pool, settings, interpret, wake, discover, 
     requireInput(permissions?.has([PermissionFlagsBits.ViewChannel, PermissionFlagsBits.SendMessages]),
       'Dê ao bot permissão para ver o canal e enviar mensagens.');
     const commands = Object.entries(definitions)
-      .filter(([name]) => (name !== 'interpretar' || interpret) && (name !== 'prospectar' || discover))
+      .filter(([name]) => (name !== 'interpretar' || interpret) && (!['prospectar', 'avaliar'].includes(name) || discover))
       .map(([name, [description, ...options]]) => ({ name, description, options }));
     for (const definition of commands) await client.application.commands.create(definition, settings.guild);
     console.log('Discord conectado. Use /guia no canal privado.');

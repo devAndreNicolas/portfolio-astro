@@ -429,6 +429,70 @@ test('campanha padrão descobre 48 negócios em quatro lotes e grava até 24 dos
   assert.equal(result.written.length, 24);
 });
 
+test('/avaliar encaminha o negócio e o link e devolve os botões de revisão', async () => {
+  const settings = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+  let reply;
+  const interaction = discordInteraction(settings, { commandName: 'avaliar', deferReply: async () => {},
+    editReply: async payload => { reply = payload; },
+    options: { get: name => ({ value: name === 'negocio' ? 'Ateliê Exemplo' : 'https://atelier.example/' }) } });
+  const pool = { query: async (_sql, params) => {
+    assert.equal(params[2], 'run-target');
+    return { rows: [{ id: 'lead', stage: 'needs_review', canonical_name: 'Ateliê Exemplo', offer_type: 'Site',
+      evidence_id: '1234567890', source_url: 'https://atelier.example/' }] };
+  } };
+  await acceptDiscordCommand(pool, interaction, settings, null, new Date(), async target => {
+    assert.deepEqual(target, { name: 'Ateliê Exemplo', url: 'https://atelier.example/' });
+    return { runId: 'run-target', reviewSummary: 'Negócio avaliado.' };
+  });
+  assert.match(JSON.stringify(reply), /Ateliê Exemplo.*Aprovar.*Rejeitar/);
+});
+
+test('avaliação direcionada só grava o alvo e reapresenta uma oportunidade já cadastrada', async () => {
+  const campaign = { id: 'prospect-maceio-al', city: 'Maceió', region: 'AL',
+    offers_json: ['Site institucional'], max_daily_businesses: 24 };
+  const known = [];
+  let organizations = 0;
+  const query = async (sql, params) => {
+    if (sql.includes('FROM campaigns')) return { rows: [campaign] };
+    if (sql.includes('INSERT INTO agent_runs')) return { rows: [{ id: params[0] }] };
+    if (sql.includes('FROM organizations g') && sql.includes('AS active_id')) return { rows: known };
+    if (sql.includes('INSERT INTO organizations')) {
+      known.push({ canonical_name: params[1], official_domain: params[4], primary_source_url: params[5], active_id: 'lead' });
+      return { rows: [{ id: `org-${++organizations}` }] };
+    }
+    if (sql.includes('INSERT INTO opportunities')) return { rows: [{ id: 'lead' }] };
+    if (sql.includes('WHERE o.id=ANY')) return { rows: [{ id: 'lead', canonical_name: 'Ateliê Exemplo' }] };
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  let turns = 0;
+  let unrelated = true;
+  const gateway = { ready: async () => {}, complete: async (prompt, id) => {
+    turns++;
+    if (id.endsWith('-target-discovery')) {
+      assert.match(prompt, /Pesquise apenas o negócio indicado/);
+      assert.match(prompt, /"target":\{"name":"Ateliê Exemplo","url":null\}/);
+      return { companies: [{ name: unrelated ? 'Outra Loja' : 'Atelie Exemplo',
+        websiteUrl: 'https://atelier.example/', sourceUrl: 'https://atelier.example/',
+        observation: 'O catálogo explica que as peças são feitas por encomenda.' }] };
+    }
+    assert.match(id, /-target-qualification$/);
+    return { candidates: [{ id: 1, offer: 'Site institucional', signal: 'atrito', scope: 'Avaliar a página de encomendas.',
+      outreach: 'Posso mostrar um exemplo?', questions: ['Como pede?', 'Qual o prazo?', 'Quais opções?'],
+      objection: 'Se o fluxo atual atende, mantenha-o.' }] };
+  } };
+  const target = { name: 'Ateliê Exemplo' };
+  assert.equal((await prospect(pool, gateway, null, true, target)).status, 'search_inconclusive');
+  assert.equal(turns, 1);
+  unrelated = false;
+  assert.deepEqual((await prospect(pool, gateway, null, true, target)).written, ['lead']);
+  assert.equal(turns, 3);
+  const duplicate = await prospect(pool, gateway, null, true, target);
+  assert.equal(duplicate.existingId, 'lead');
+  assert.equal(organizations, 1);
+  assert.equal(turns, 3);
+});
+
 const testUrl = process.env.SALES_TEST_DATABASE_URL;
 test('Neon: pesquisa, revisão, replay, transação, restart, lembrete e opt-out', { skip: !testUrl }, async () => {
   let pool = database(testUrl);

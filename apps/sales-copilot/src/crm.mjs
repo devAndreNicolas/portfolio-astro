@@ -16,6 +16,7 @@ const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL
 const help = [
   '/guia — como sair da prospecção até o próximo contato',
   '/prospectar — buscar negócios novos em Maceió',
+  '/avaliar negócio [link] — pesquisar um negócio que você indicar',
   '/leads [página] — oportunidades abertas',
   '/lead ID — dossiê e fontes',
   '/mensagem ID [situação] [contexto] — gerar texto de WhatsApp no Discord',
@@ -37,6 +38,7 @@ const help = [
 const guide = [
   '**Comece por aqui**',
   '1. Use `/prospectar` para buscar negócios novos ou `/leads` para abrir a fila. Use **Anterior** e **Próxima** para navegar.',
+  'Se você já tem um negócio em mente, use `/avaliar` com o nome e, se tiver, o site ou perfil público.',
   '2. Confira a evidência no card. Use **Fonte** para abrir a página, **Aprovar** para avançar ou **Rejeitar** para tirar da fila.',
   '3. Clique em **Mensagem** no card aprovado. Revise o texto do agente, copie e envie pelo WhatsApp Business.',
   '4. Depois de enviar, use `/contato` com um resumo e a próxima data. `/hoje` mostra o que precisa de atenção.',

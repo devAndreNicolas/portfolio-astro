@@ -94,8 +94,8 @@ export async function runWorker(pool, settings, env, signal) {
   const destination = settings ? (env.SALES_CHANNEL === 'discord' ? 'owner_discord' : 'owner_telegram') : null;
   const api = destination === 'owner_discord'
     ? await connectDiscord(pool, settings, interpret, () => { nextDbCheck = 0; },
-      gateway ? async () => {
-        const outcome = await prospect(pool, gateway, null, true);
+      gateway ? async target => {
+        const outcome = await prospect(pool, gateway, null, true, target);
         gatewayReady = true;
         return outcome;
       } : null, interpretationEnabled ? async (id, scenario, context) => {
