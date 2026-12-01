@@ -52,7 +52,7 @@ const guide = [
   'Se você já tem um negócio em mente, use `/avaliar` com o nome e, se tiver, o site ou perfil público.',
   '2. Confira a evidência no card. Use **Fonte** para abrir a página, **Aprovar** para avançar ou **Rejeitar** para tirar da fila.',
   '3. Clique em **Mensagem** no card aprovado. Revise o texto do agente, copie e envie pelo WhatsApp Business.',
-  '4. Depois de enviar, clique em **Registrar contato** no card ou abaixo da mensagem. Informe um resumo e a próxima data. `/hoje` mostra o que precisa de atenção.',
+  '4. Depois de enviar, clique em **Registrar contato** e escreva um resumo. O Copilot agenda um lembrete em 3 dias úteis às 9h. Se já combinou um retorno, informe a data no formulário. `/hoje` mostra o que precisa de atenção.',
   '**Quando a conversa avançar**',
   'Use **Mensagem** no card para escolher a situação e informar o contexto da conversa. Use `/interpretar` quando quiser ajuda para entender uma resposta e decidir o próximo passo.',
   'Use **Corrigir diagnóstico** quando sua avaliação mudar. A correção fica no dossiê e orienta as próximas mensagens.',

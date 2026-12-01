@@ -220,14 +220,15 @@ test('botões registram envio com data local, habilitam ações da conversa e pe
   };
   const pool = { query, connect: async () => ({ query, release() {} }) };
   const save = async payload => { shown = payload; };
-  const handle = overrides => acceptDiscordCommand(pool, discordInteraction(settings, {
+  const handle = (overrides, now = new Date('2026-12-01T12:00:00Z')) => acceptDiscordCommand(pool, discordInteraction(settings, {
     deferReply: async () => {}, deferUpdate: async () => {}, editReply: save, showModal: save, update: save, ...overrides
-  }), settings, null, new Date('2026-12-01T12:00:00Z'));
+  }), settings, null, now);
   const click = customId => handle({ customId, isChatInputCommand: () => false, isButton: () => true });
   await handle({ commandName: 'leads', options: { get: () => null } });
   const sent = shown.components[1].components[1].components.find(item => item.label === 'Registrar contato');
   await click(sent.custom_id);
-  assert.equal(shown.components[0].component.placeholder, 'DD/MM/AAAA HH:mm');
+  assert.equal(shown.components[0].component.custom_id, 'nota');
+  assert.equal(shown.components[1].component.required, false);
   const submit = { customId: shown.custom_id, id: 'sent-event', applicationId: 'app', isChatInputCommand: () => false,
     isModalSubmit: () => true, fields: { getTextInputValue: field => field === 'data' ? '05/12/2026 09:30' : 'Enviei a apresentação.' } };
   await handle(submit);
@@ -246,10 +247,17 @@ test('botões registram envio com data local, habilitam ações da conversa e pe
   await click('sc:sentmsg:all:1:lead');
   assert.equal(shown.custom_id, 'sc:recordmsg:all:1:lead:contato');
   await handle({ ...submit, id: 'sent-from-draft', customId: shown.custom_id,
+    fields: { getTextInputValue: field => field === 'data' ? '' : 'Enviei a apresentação.' },
     deferReply: async ({ flags }) => assert.equal(flags, 64),
-    deferUpdate: async () => assert.fail('O rascunho deve permanecer visível') });
+    deferUpdate: async () => assert.fail('O rascunho deve permanecer visível') }, new Date('2026-12-04T15:00:00Z'));
   assert.equal(interactions.length, 2);
+  assert.equal(due, '2026-12-09T12:00:00.000Z');
   assert.match(shown.components[0].content, /Atualizado/);
+  const options = { id: 'lead', resumo: 'Enviei um retorno.' };
+  await handle({ commandName: 'contato', id: 'sent-from-slash', applicationId: 'app',
+    options: { get: name => options[name] ? { value: options[name] } : null } });
+  assert.equal(interactions.length, 3);
+  assert.equal(due, '2026-12-04T12:00:00.000Z');
 });
 
 test('menu abre avaliação e permite analisar uma resposta passando pelo card de tarefas', async () => {

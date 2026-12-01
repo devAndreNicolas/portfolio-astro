@@ -5,7 +5,7 @@ import {
 import { setTimeout as sleep } from 'node:timers/promises';
 import { command, correctDiagnosis, diagnosisForm, dueActions, leadDetails, leadPage, reviewLead, salesStages, stageLabel } from './crm.mjs';
 import { row, transaction } from './db.mjs';
-import { businessUrl, formatDate, InputError, requireInput } from './input.mjs';
+import { businessUrl, formatDate, InputError, localDay, requireInput } from './input.mjs';
 import { messageScenarios } from './relationship.mjs';
 
 const destination = 'owner_discord';
@@ -26,7 +26,8 @@ const definitions = {
   lead: ['Dossiê, fontes e histórico', id],
   aprovar: ['Aprovar dossiê após conferir a fonte', id, option('evidencia', 'ID da evidência'),
     { ...option('nota', 'Prioridade opcional', ApplicationCommandOptionType.Integer, false), min_value: 0, max_value: 100 }],
-  contato: ['Registrar contato manual', id, date, summary],
+  contato: ['Registrar contato manual', id, summary,
+    { ...date, required: false, description: 'Data combinada. Em branco, agenda um lembrete em 3 dias úteis.' }],
   resposta: ['Registrar resposta e agendar retorno', id, date, summary],
   followup: ['Reagendar a próxima ação', id, date],
   proposta: ['Registrar proposta enviada', id, date, summary],
@@ -104,11 +105,27 @@ function maceioDate(value) {
   return local ? `${local[3]}-${local[2]}-${local[1]}T${local[4]}:00-03:00` : value.trim();
 }
 
+function contactFollowUp(value, now) {
+  if (value?.trim()) return maceioDate(value);
+  const day = new Date(`${localDay(now)}T00:00:00Z`);
+  for (let remaining = 3; remaining > 0;) {
+    day.setUTCDate(day.getUTCDate() + 1);
+    if (day.getUTCDay() > 0 && day.getUTCDay() < 6) remaining--;
+  }
+  return `${day.toISOString().slice(0, 10)}T09:00:00-03:00`;
+}
+
 function showLeadActionForm(interaction, customId, verb) {
   const form = leadActions[verb];
   const fields = [];
-  if (form.date) fields.push(textField('data', 'Próxima ação em Maceió', { placeholder: 'DD/MM/AAAA HH:mm', max_length: 35 }));
-  if (form.note) fields.push(textField('nota', form.note, verb === 'ganho'
+  if (form.date) {
+    const optional = verb === 'contato';
+    const field = textField('data', optional ? 'Data combinada para retorno' : 'Quando você quer retomar?',
+      { placeholder: 'DD/MM/AAAA HH:mm', max_length: 35, required: !optional });
+    field.description = optional ? 'Em branco, o lembrete fica para daqui a 3 dias úteis às 9h.' : 'Use seu horário local de Maceió.';
+    fields.push(field);
+  }
+  if (form.note) fields.unshift(textField('nota', form.note, verb === 'ganho'
     ? { placeholder: '1200,00', max_length: 12 } : { style: TextInputStyle.Paragraph, max_length: form.confirm ? 300 : 420 }));
   const title = form.confirm ? `Confirmar · ${form.label}` : form.label;
   return interaction.showModal({ custom_id: `${customId}:${verb}`, title, components: fields });
@@ -370,8 +387,9 @@ async function acceptLeadComponent(pool, interaction, draft, now, interpret) {
       if (isRecord || isStop) {
         const verb = isStop ? 'parar' : extra;
         const form = leadActions[verb];
+        const date = form.date ? interaction.fields.getTextInputValue('data') : '';
         const args = [form.confirm && 'confirmar',
-          form.date && maceioDate(interaction.fields.getTextInputValue('data')),
+          verb === 'contato' ? contactFollowUp(date, now) : form.date && maceioDate(date),
           form.note && interaction.fields.getTextInputValue('nota')].filter(Boolean);
         notice = await transaction(pool, async db => {
           if (!(await recordInteraction(db, interaction, now))) return 'Esta ação já foi registrada.';
@@ -475,6 +493,10 @@ export async function acceptDiscordCommand(pool, interaction, settings, interpre
       if (verb === 'interpretar') {
         requireInput(interpret, 'A análise por IA ainda não está disponível. Use /resposta para registrar o retorno.');
         return interpret(db, values[0], values[1], destination);
+      }
+      if (verb === 'contato') {
+        const [id, note, date] = values;
+        return command(db, `/contato ${id} ${contactFollowUp(date, now)} ${note}`, now, `discord:${interaction.id}`);
       }
       const tokens = values.map(value => typeof value === 'boolean' ? (value ? 'confirmar' : '') : value);
       if (options.some(option => option.name === 'confirmar')) {
