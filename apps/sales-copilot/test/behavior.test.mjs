@@ -203,8 +203,10 @@ test('gerador usa fato aprovado, valida a saída e trata pedido de não contato'
     if (sql.includes('g.canonical_name')) {
       assert.deepEqual(params, ['lead']);
       return { rows: [{
-      canonical_name: 'Associação Exemplo', offer_type: 'Automação de processos',
-      fact: 'A página explica que a equipe recebe inscrições por mensagem.', last_summary: 'Pediu detalhes.'
+        canonical_name: 'Associação Exemplo', offer_type: 'Automação de processos',
+        fact: 'A página explica que a equipe recebe inscrições por mensagem.',
+        strategy: { benefit: 'Deixar claro o caminho da inscrição.' },
+        recent_interactions: [{ direction: 'prospect_to_operator', summary: 'Já usa planilha para inscrições.' }]
       }] };
     }
     assert.deepEqual(params, ['lead', null]);
@@ -214,12 +216,20 @@ test('gerador usa fato aprovado, valida a saída e trata pedido de não contato'
   const invoke = async (prompt, _session, _env, agent) => {
     assert.equal(agent, 'sales-relationship');
     assert.match(prompt, /recebe inscrições por mensagem/);
+    assert.match(prompt, /um único convite específico/);
+    assert.match(prompt, /Deixar claro o caminho da inscrição/);
+    assert.doesNotMatch(prompt, /Já usa planilha para inscrições/);
     return { optOut: false, draft: 'Oi! Como vocês organizam os pedidos de inscrição que chegam por mensagem?' };
   };
   assert.match(await draftMessage(pool, 'lead', 'inicial', null, env, invoke), /Primeiro contato.*\/contato/s);
   await assert.rejects(draftMessage(pool, 'lead', 'preco', null, env, invoke), /Escreva em contexto/);
   await assert.rejects(draftMessage(pool, 'lead', 'preco', 'Perguntou valores', env,
     async () => ({ optOut: false, draft: 'Custa R$ 500.' })), /preço/);
+  await draftMessage(pool, 'lead', 'objecao', 'Equipe já acompanha inscrições em planilha', env, async prompt => {
+    assert.match(prompt, /"direction":"prospect_to_operator"/);
+    assert.match(prompt, /Já usa planilha para inscrições/);
+    return { optOut: false, draft: 'A planilha já organiza os pedidos. O que costuma acontecer quando chega uma inscrição incompleta?' };
+  });
   assert.match(await draftMessage(pool, 'lead', 'recusa', 'Pediu que não entre em contato', env,
     async () => ({ optOut: true, draft: 'Não deve aparecer.' })), /^Possível pedido.*\/parar lead\.$/);
   available = false;
@@ -246,7 +256,8 @@ test('corrige diagnóstico já aprovado pelo card e usa a nova versão na mensag
     if (sql.includes('AS diagnosis_version')) return { rows: [{ ...lead, diagnosis_version: latest.version,
       claim: latest.content_json.manualDiagnosis?.observation }] };
     if (sql.includes('AS manual_diagnosis')) return { rows: [{ ...lead, version: latest.version,
-      manual_diagnosis: latest.content_json.manualDiagnosis.observation, fact: null }] };
+      manual_diagnosis: latest.content_json.manualDiagnosis.observation, fact: null,
+      strategy: { benefit: 'Refazer o site' } }] };
     if (sql.includes('IS NOT DISTINCT FROM')) return { rows: params[1] === latest.version ? [lead] : [] };
     return { rows: [] };
   };
@@ -279,15 +290,17 @@ test('corrige diagnóstico já aprovado pelo card e usa a nova versão na mensag
 });
 
 test('prospecção registra descoberta e grava o candidato válido mesmo se outro falhar', async () => {
-  const campaign = { id: 'maceio', offers_json: ['Automação de processos'], max_daily_businesses: 1 };
+  const campaign = { id: 'maceio', offers_json: ['Automação de processos', 'Site institucional'], max_daily_businesses: 1 };
   const audit = [];
   const writtenEvidence = [];
+  let writtenDossier;
   const query = async (sql, params) => {
     if (sql.includes('FROM campaigns')) return { rows: [campaign] };
     if (sql.includes('INSERT INTO agent_runs')) return { rows: [{ id: params[0] }] };
     if (sql.includes('INSERT INTO organizations')) return { rows: [{ id: 'company' }] };
     if (sql.includes('INSERT INTO opportunities')) return { rows: [{ id: 'lead' }] };
     if (sql.includes('INSERT INTO evidence')) writtenEvidence.push(params);
+    if (sql.includes('INSERT INTO dossiers')) writtenDossier = JSON.parse(params[2]);
     if (sql.includes("'agent_run'")) audit.push([params[2], JSON.parse(params[3])]);
     return { rows: [] };
   };
@@ -296,14 +309,19 @@ test('prospecção registra descoberta e grava o candidato válido mesmo se outr
   const stages = [];
   const proposal = { offer: 'Automação de processos', signal: 'atrito', scope: 'Avaliar a rotina de agendamento',
     outreach: 'A recepção precisa conciliar horários manualmente?', questions: ['Qual o volume?', 'Como é a rotina?', 'Onde há retrabalho?'],
-    objection: 'Se o volume for baixo, mantenha o fluxo atual.' };
+    objection: 'Se o volume for baixo, mantenha o fluxo atual.',
+    strategy: { businessModel: 'Pré-avaliação seguida de consulta.', positioning: null,
+      benefit: 'A recepção pode receber o pedido com as informações de que precisa.',
+      validation: 'Confirmar se os pedidos chegam com informações incompletas.',
+      complements: [{ offer: 'Site institucional', benefit: 'Explicar como se preparar para a pré-avaliação.' }] } };
   const result = await research(pool, 'maceio', async (prompt, session) => {
     stages.push(session.split('-').at(-1));
     if (stages.length === 1) return { queries: ['agendar clínica Maceió'], companies: [
       { name: 'Clínica A', websiteUrl: 'https://clinic-a.example/', sourceUrl: 'https://clinic-a.example/agendar',
         observation: 'A página indica que a consulta é marcada por mensagem.' },
       { name: 'Clínica B', websiteUrl: 'https://clinic-b.example/', sourceUrl: 'https://clinic-b.example/agendar',
-        observation: 'A página direciona pré-avaliações para a recepção.' }
+        observation: 'A página direciona pré-avaliações para a recepção.',
+        businessContext: { sourceUrl: 'https://clinic-b.example/consulta', observation: 'A clínica descreve duas etapas da consulta.' } }
     ] };
     assert.match(prompt, /clinic-b\.example/);
     assert.equal(audit[0][0], 'prospect_discovered');
@@ -315,6 +333,8 @@ test('prospecção registra descoberta e grava o candidato válido mesmo se outr
   assert.deepEqual(result, { status: 'succeeded', written: ['lead'], reviewed: 2, submitted: 1,
     rejected: 1, discoveryRejected: 0, repeated: 0, incomplete: 0, runId: result.runId });
   assert.equal(writtenEvidence[0][4], 'https://clinic-b.example/agendar');
+  assert.equal(writtenEvidence[1][4], 'https://clinic-b.example/consulta');
+  assert.deepEqual(writtenDossier.strategy, proposal.strategy);
   assert.deepEqual(audit[1][1].rejected, [{ id: 1, reason: 'Oferta fora do catálogo.' }]);
 
   let turns = 0;

@@ -7,6 +7,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { row, transaction } from './db.mjs';
 import { businessUrl, cleanText, InputError, instant, localDay, requireInput } from './input.mjs';
+import { salesPlaybook } from './sales-playbook.mjs';
 
 const runFile = promisify(execFile);
 
@@ -84,10 +85,30 @@ function candidate(input, campaign, now, discovery) {
       && input.priority <= ceilings[input.signal], 'Informe um sinal comercial e uma prioridade compatível.');
     priority = input.priority;
   }
+  let strategy;
+  if (input.strategy != null) {
+    const proposal = input.strategy;
+    requireInput(Array.isArray(proposal.complements) && proposal.complements.length <= 2,
+      'Sugira até dois serviços complementares.');
+    const usedOffers = new Set([input.offer]);
+    strategy = {
+      businessModel: cleanText(proposal.businessModel, 'o modelo de negócio', 200),
+      positioning: proposal.positioning == null ? null : cleanText(proposal.positioning, 'o posicionamento observado', 160),
+      benefit: cleanText(proposal.benefit, 'o benefício principal', 200),
+      validation: cleanText(proposal.validation, 'a hipótese a validar', 180),
+      complements: proposal.complements.map(item => {
+        requireInput(campaign.offers_json.includes(item?.offer) && !usedOffers.has(item.offer),
+          'Use serviços complementares distintos do catálogo.');
+        usedOffers.add(item.offer);
+        return { offer: item.offer, benefit: cleanText(item.benefit, 'o benefício complementar', 160) };
+      })
+    };
+  }
   return {
     name, source, officialDomain, offer: input.offer, evidence, priority,
     dossier: {
       websiteStatus: officialDomain ? 'reported' : 'not_verified',
+      ...(strategy && { strategy }),
       scope: cleanText(input.scope, 'o escopo sugerido', 400),
       outreach: cleanText(input.outreach, 'o rascunho', 400),
       questions: input.questions.map(value => cleanText(value, 'uma pergunta', 160)),
@@ -246,7 +267,7 @@ async function discoverAndQualify(pool, campaign, runId, now, invoke, known, par
     const result = await invoke(`${guardrails}
 Descubra até ${searchLimit} negócios e organizações locais no recorte indicado. Faça consultas distintas por atividade, tipo de organização e necessidade. Busque empresas, MEIs, autônomos com presença comercial pública, associações, institutos, cooperativas e projetos locais com operação própria. Confirme que atuam na cidade. Use sites institucionais, perfis comerciais públicos no Instagram, registros específicos do OpenStreetMap, portais oficiais de Maceió ou Alagoas, registros do Mapa das OSC, fichas CNES e diretórios setoriais autorizados como o da ANDE-Brasil. Cite a página exata que identifica o negócio e sustenta o fato. websiteUrl só pode ser o site institucional próprio, ou null. Se a fonte apenas identifica a organização, informe observation: null. Procure fatos sobre inscrições, agendamento, cotações, eventos, novas unidades ou uma oferta comercial em andamento. Um botão de WhatsApp isolado é insuficiente. Ignore os negócios conhecidos e continue procurando alternativas. Não invente resultados.
 Parâmetros: ${JSON.stringify({ ...parameters, segmento: segment, ignoreKnown: known.slice(0, 100).map(item => [item.canonical_name, item.official_domain]) })}
-Retorne apenas JSON com queries (até 6 consultas executadas) e companies (até ${searchLimit} objetos com name comercial, websiteUrl, sourceUrl realmente consultada e observation de até 350 caracteres ou null). Se não conseguiu pesquisar, retorne arrays vazios.`, `${runId}-${segment.id}-discovery`);
+Para negócios promissores, procure como vendem ou operam, exemplos do catálogo, posicionamento e caminho de compra ou atendimento em até uma página adicional. Não use preço como indício de receita ou orçamento para contratar. Retorne apenas JSON com queries (até 6 consultas executadas) e companies (até ${searchLimit} objetos com name comercial, websiteUrl, sourceUrl realmente consultada, observation de até 350 caracteres ou null e businessContext opcional com {observation,sourceUrl} para um fato adicional). Se não conseguiu pesquisar, retorne arrays vazios.`, `${runId}-${segment.id}-discovery`);
     requireInput(Array.isArray(result?.companies), 'O agente não entregou a lista de negócios da descoberta.');
     return { segment: segment.id, result };
   });
@@ -274,14 +295,28 @@ Retorne apenas JSON com queries (até 6 consultas executadas) e companies (até 
         continue;
       }
       const observation = company.observation == null ? null : cleanText(company.observation, 'o fato observado', 350);
+      let businessContext;
+      if (company.businessContext) {
+        try {
+          const contextUrl = businessUrl(company.businessContext.sourceUrl);
+          requireInput(openWebSource(contextUrl, domain), 'Fonte complementar fora das fontes permitidas.');
+          businessContext = { sourceUrl: contextUrl.href,
+            observation: cleanText(company.businessContext.observation, 'o contexto comercial', 350) };
+        } catch (error) {
+          if (!(error instanceof InputError)) throw error;
+        }
+      }
       keys.forEach(key => identities.add(key));
-      companies.push({ id, name, websiteUrl: websiteUrl?.href ?? null, sourceUrl: sourceUrl.href, observation, segment });
+      companies.push({ id, name, websiteUrl: websiteUrl?.href ?? null,
+        sourceUrl: observation || !businessContext ? sourceUrl.href : businessContext.sourceUrl,
+        observation: observation ?? businessContext?.observation ?? null,
+        businessContext: observation ? businessContext : undefined, segment });
     } catch (error) {
       if (!(error instanceof InputError)) throw error;
       rejected.push({ id, reason: error.message });
     }
   }
-  const sourcesChecked = [...new Set(companies.map(company => company.sourceUrl))];
+  const sourcesChecked = [...new Set(companies.flatMap(company => [company.sourceUrl, company.businessContext?.sourceUrl]).filter(Boolean))];
   const queries = discoveries.flatMap(item => item.status === 'fulfilled' && Array.isArray(item.value.result.queries)
     ? item.value.result.queries.filter(query => typeof query === 'string' && query.length <= 180).slice(0, 6) : []);
   const failedDiscovery = discoveries.filter(item => item.status === 'rejected').length;
@@ -303,7 +338,8 @@ Retorne apenas JSON com queries (até 6 consultas executadas) e companies (até 
     .filter(group => group.companies.length);
   const qualifications = groups.length ? await runProspectBatches(groups, async group => {
     const qualified = await invoke(`${guardrails}
-Qualifique somente os fatos já coletados. Uma lacuna precisa ser uma hipótese comercial específica, ligada a alguma oferta do catálogo. Um WhatsApp sozinho não é problema. Considere inscrições, formulários, agendamento, orçamentos e operações recorrentes de todos os tipos de organização. Priorize mudanças recentes ou pedidos públicos ligados à oferta. Use exatamente o ID fornecido. Seja breve. Não gere preços ou promessas. Em outreach, escreva uma primeira mensagem em português brasileiro para WhatsApp, com saudação breve, um fato da fonte e uma pergunta que ajude a confirmar a necessidade. Sem links, alegações de resultados ou campos em aberto.
+${salesPlaybook}
+Qualifique somente os fatos já coletados. Um WhatsApp sozinho não é problema. Priorize mudanças recentes ou pedidos públicos ligados à oferta. Use o ID fornecido. Em scope, descreva a entrega principal. Em outreach, escreva a primeira mensagem de WhatsApp, sem links nem campos em aberto. Use strategy com businessModel (até 200 caracteres), positioning (até 160 ou null), benefit (benefício principal em até 200), validation (hipótese a confirmar em até 180) e complements (de zero a dois itens com offer do catálogo e benefit de até 160). Trabalhe com ofertas do catálogo e trate analytics, integrações ou privacidade como componentes possíveis de um escopo, sem alegar que faltam.
 Dados: ${JSON.stringify({ ...parameters, companies: group.companies })}
 Retorne apenas JSON com candidates. Cada item tem id (inteiro), offer (texto exato do catálogo), signal (atrito, mudanca, demanda_publica), scope e outreach (até 400 caracteres cada), questions (3 a 5 perguntas de até 160 caracteres) e objection (objeção e resposta em até 300 caracteres). Retorne todos os que tiverem uma hipótese específica, até ${group.companies.length} propostas. Devolva candidates: [] se os fatos forem insuficientes.`, `${runId}-${group.segment.id}-qualification`);
     requireInput(Array.isArray(qualified?.candidates), 'O agente não entregou a lista da qualificação.');
@@ -321,7 +357,9 @@ Retorne apenas JSON com candidates. Cada item tem id (inteiro), offer (texto exa
       }
       const lead = {
         ...proposal, ...company, priority: signalPriority[proposal.signal],
-        evidence: [{ claim: company.observation, url: company.sourceUrl, observedAt: now.toISOString(), status: 'hypothesis' }]
+        evidence: [company, company.businessContext].filter(Boolean).map(item => ({
+          claim: item.observation, url: item.sourceUrl, observedAt: now.toISOString(), status: 'hypothesis'
+        }))
       };
       try {
         candidate(lead, campaign, now, true);

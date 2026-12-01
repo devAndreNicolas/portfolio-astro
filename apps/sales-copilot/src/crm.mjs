@@ -78,6 +78,7 @@ export async function leadDetails(db, id) {
     ORDER BY occurred_at DESC LIMIT 2`, [id])).rows;
   const dossier = lead.content_json;
   const diagnosis = dossier?.manualDiagnosis;
+  const strategy = dossier?.strategy;
   const previousDiagnoses = diagnosis ? (await db.query(`SELECT version,content_json->'manualDiagnosis' AS diagnosis
     FROM dossiers WHERE opportunity_id=$1 AND version < $2 AND content_json ? 'manualDiagnosis'
     ORDER BY version DESC LIMIT 3`, [id, lead.version])).rows : [];
@@ -95,6 +96,14 @@ export async function leadDetails(db, id) {
     diagnosis && `**Diagnóstico corrigido por você · versão ${lead.version}**\n${diagnosis.observation}${diagnosis.sourceUrl ? `\n${diagnosis.sourceUrl}` : ''}`,
     diagnosis && evidence.length > 0 && '**Evidências anteriores**',
     ...evidence.map(item => `${item.observation_status} • ${item.claim}\n${item.source_url}\n${formatDate(item.observed_at)} • Evidência ${item.id}`),
+    showDraft && !diagnosis && strategy && [
+      '**Estratégia comercial**',
+      `Como o negócio opera · ${strategy.businessModel}`,
+      strategy.positioning && `Posicionamento · ${strategy.positioning}`,
+      `Benefício principal · ${strategy.benefit}`,
+      ...strategy.complements.map(item => `Complemento · ${item.offer} — ${item.benefit}`),
+      `O que validar · ${strategy.validation}`
+    ].filter(Boolean).join('\n'),
     showDraft && !diagnosis && `Escopo sugerido: ${dossier.scope}\nIdeia de abordagem do dossiê: ${dossier.outreach}\nPerguntas: ${dossier.questions.join(' / ')}\nObjeção: ${dossier.objection}`,
     ...previousDiagnoses.map(item => `**Diagnóstico anterior · versão ${item.version}**\n${item.diagnosis.observation}`),
     ...interactions.map(item => `${formatDate(item.occurred_at)} • ${item.summary}`)

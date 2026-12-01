@@ -13,6 +13,8 @@ Rode `pnpm.cmd --filter @portfolio/sales-copilot crm run` na raiz do projeto. No
 
 **Corrigir diagnóstico** fica no card de toda oportunidade ativa, inclusive após aprovação e contato. O formulário abre com os dados atuais e permite trocar a oferta, reescrever o diagnóstico e atualizar ou limpar o link da fonte. O Copilot mantém a etapa, registra uma nova versão no dossiê e usa o diagnóstico corrigido nas próximas mensagens. Se você já tinha gerado um rascunho, clique em **Mensagem** de novo para atualizá-lo.
 
+Os novos dossiês podem trazer **Estratégia comercial**, com o modelo do negócio, o posicionamento, o benefício principal, os serviços complementares e a hipótese a validar. **Mensagem** usa essa estratégia para escrever um convite específico e usa o diagnóstico manual quando você o corrigiu. O [playbook de venda consultiva](skills/consultative-sales/SKILL.md) orienta a qualificação e as mensagens. O Copilot carrega o texto do playbook diretamente no pedido ao agente.
+
 ### O que fazer depois do primeiro contato
 
 Clique em **Mensagem** no card de uma oportunidade já contatada, selecione a situação e acrescente o contexto da conversa. O agente usa o histórico do lead e esse contexto para criar a mensagem. O sistema confere o formato e bloqueia links, preços, campos em aberto e promessas explícitas detectadas. Revise a precisão e o tom antes do envio. O comando `/mensagem` também está disponível.
