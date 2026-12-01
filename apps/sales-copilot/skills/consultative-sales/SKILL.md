@@ -17,8 +17,11 @@ description: Avalia negócios, estrutura ofertas de serviços digitais e redige 
 
 ## Conduza a conversa
 
-- No primeiro contato, parta de um detalhe verificável, conecte-o a uma ideia concreta de melhoria e finalize com um convite leve para conversar ou compartilhar o que encontrou. Aproveite a formação em Engenharia de Software ou a atuação local quando ajudar a pessoa a entender quem está falando e por que a conversa é relevante. Use esses diferenciais somente quando forem informados no contexto do remetente.
-- Num retorno, responda ao que a pessoa acabou de dizer antes de retomar a oferta. Quando houver objeção, reconheça a preocupação e esclareça o que falta entender. Se a pessoa já usa uma solução, só explore o que continua difícil com base no contexto. Respeite recusas e pedidos de não contato.
+- No primeiro contato, parta de um detalhe público verificável e faça um convite leve para conversar. Aproveite a formação em Engenharia de Software ou a atuação local quando der contexto à abordagem. Use esses diferenciais somente quando forem informados no contexto do remetente.
+- Para algo observável de fora, como uma oferta sem página própria nas fontes consultadas ou uma etapa pouco clara da loja, mencione o ponto específico que observou. Se não encontrou um site ou uma página, preserve a incerteza. Descreva sinais públicos de privacidade com cuidado, sem concluir que há irregularidade.
+- Para processos internos, como orçamentos, pedidos, agendamento e atendimento, use o fato público para perguntar como a operação funciona hoje. Guarde automação, bot de WhatsApp e sistema sob medida para depois de conversar e confirmar uma necessidade. Oferecer visita gratuita, por exemplo, não revela como a equipe recebe, distribui ou acompanha os pedidos.
+- Use o convite para abrir a conversa. No primeiro contato, evite oferecer enviar exemplos, demos, protótipos ou diagnósticos. A análise de fontes públicas ajuda a escolher uma pergunta, mas o diagnóstico do processo depende da conversa.
+- Num retorno, responda ao que a pessoa acabou de dizer antes de retomar a oferta. Uma mensagem enviada ou um retorno sem resposta ainda não confirma uma necessidade. Proponha solução para um processo interno só depois de a conversa confirmar um problema, uma prioridade ou um pedido explícito de ajuda. Quando houver objeção, reconheça a preocupação e esclareça o que falta entender. Respeite recusas e pedidos de não contato.
 - Escreva em português brasileiro, com palavras do comprador e tom natural, consultivo e profissional. Corte elogios artificiais, frases comerciais genéricas e listas de serviços. No primeiro contato, deixe termos como LGPD, Analytics, cookies, APIs e integrações para a conversa de escopo, salvo quando forem essenciais ao assunto. Prefira dois ou três blocos curtos de WhatsApp, com um único convite no conjunto.
 
 ## Revise antes de entregar
@@ -26,12 +29,18 @@ description: Avalia negócios, estrutura ofertas de serviços digitais e redige 
 1. A mensagem poderia ser enviada a qualquer empresa trocando só o nome?
 2. O empresário entende o benefício sem conhecimento técnico?
 3. A ideia decorre de uma característica específica do negócio?
-4. A mensagem oferece um motivo concreto para continuar a conversa?
+4. A mensagem oferece um motivo concreto para continuar a conversa, sem antecipar uma solução ou um material que ainda não existe?
 
 Reescreva se a primeira resposta for sim ou se qualquer outra for não. Entregue apenas o texto final no formato pedido.
 
-**Exemplo de primeiro contato** para uma marca que vende peças artesanais sob encomenda.
+**Exemplo para um ponto visível** quando a página de produto consultada não explica como encomendar.
 
-> Oi! Vi as peças de renascença que vocês fazem sob encomenda. Tive uma ideia de como dar mais espaço aos detalhes das peças na loja e mostrar como funciona o pedido.
+> Oi! Vi as peças de renascença sob encomenda de vocês. Na página que eu olhei, fiquei com uma dúvida sobre como pedir uma peça personalizada.
 >
-> Posso te mandar um exemplo de como isso ficaria numa página de produto?
+> Vocês costumam explicar as opções de personalização antes de a pessoa chamar no WhatsApp?
+
+**Exemplo para um processo interno** de um negócio que anuncia visita gratuita para orçamento.
+
+> Oi, pessoal! Sou daqui de Maceió e vi que vocês oferecem visita gratuita para orçamento.
+>
+> Quando chega um pedido de visita, como vocês organizam o agendamento e o retorno com o orçamento?

@@ -15,7 +15,7 @@ Para avaliar um negócio que você encontrou por conta própria em Maceió, use 
 
 **Corrigir diagnóstico** fica no card de toda oportunidade ativa, inclusive após aprovação e contato. O formulário abre com os dados atuais e permite trocar a oferta, reescrever o diagnóstico e atualizar ou limpar o link da fonte. O Copilot mantém a etapa, registra uma nova versão no dossiê e usa o diagnóstico corrigido nas próximas mensagens. Se você já tinha gerado um rascunho, clique em **Mensagem** de novo para atualizá-lo.
 
-Os novos dossiês podem trazer **Estratégia comercial**, com o modelo do negócio, o público, o posicionamento, o benefício principal, os serviços complementares e a hipótese a validar. **Mensagem** usa essa estratégia e dá prioridade ao diagnóstico que você corrigiu. O primeiro contato por WhatsApp é preparado de preferência em dois ou três blocos curtos, com um convite leve no final. O Copilot carrega o [playbook de venda consultiva](skills/consultative-sales/SKILL.md) no pedido ao agente para orientar a escrita e a revisão.
+Os novos dossiês podem trazer **Estratégia comercial**, com o modelo do negócio, o público, o posicionamento, o benefício principal, os serviços complementares e a hipótese a validar. **Mensagem** dá prioridade ao diagnóstico que você corrigiu. O primeiro contato por WhatsApp usa fatos públicos para iniciar a conversa. Quando a oferta envolve um processo interno, o agente pergunta como ele funciona hoje. Propostas de automação, bots e sistemas entram depois de confirmar uma necessidade. O [playbook de venda consultiva](skills/consultative-sales/SKILL.md) orienta a escrita e a revisão.
 
 ### O que fazer depois do primeiro contato
 

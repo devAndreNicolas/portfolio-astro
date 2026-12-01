@@ -203,7 +203,7 @@ test('gerador usa fato aprovado, valida a saída e trata pedido de não contato'
     if (sql.includes('g.canonical_name')) {
       assert.deepEqual(params, ['lead']);
       return { rows: [{
-        canonical_name: 'Associação Exemplo', offer_type: 'Automação de processos',
+        canonical_name: 'Associação Exemplo', offer_type: 'Site institucional',
         fact: 'A página explica que a equipe recebe inscrições por mensagem.',
         strategy: { benefit: 'Deixar claro o caminho da inscrição.' },
         recent_interactions: [{ direction: 'prospect_to_operator', summary: 'Já usa planilha para inscrições.' }]
@@ -223,7 +223,7 @@ test('gerador usa fato aprovado, valida a saída e trata pedido de não contato'
     assert.match(prompt, /Maceió, AL/);
     assert.match(prompt, /Deixar claro o caminho da inscrição/);
     assert.doesNotMatch(prompt, /Já usa planilha para inscrições/);
-    return { optOut: false, draft: 'Oi! Vi que vocês recebem inscrições por mensagem. Tive uma ideia para deixar os passos mais claros para quem se inscreve.\n\nPosso te mostrar como ficaria?' };
+    return { optOut: false, draft: 'Oi! Vi que vocês recebem inscrições por mensagem.\n\nComo vocês orientam quem está fazendo a primeira inscrição?' };
   };
   const initial = await draftMessage(pool, 'lead', 'inicial', null, env, invoke);
   assert.match(initial, /Primeiro contato.*Mensagem 1.*Mensagem 2.*\/contato/s);
@@ -288,10 +288,32 @@ test('corrige diagnóstico já aprovado pelo card e usa a nova versão na mensag
   assert.match(shown.components[0].content, /já mudou/);
   await draftMessage(pool, 'lead', 'inicial', null, {}, async prompt => {
     assert.match(prompt, /orçamentos por mensagem/);
-    assert.match(prompt, /"offer":"Automação"/);
+    assert.match(prompt, /Entender o fluxo atual antes de falar de soluções/);
+    assert.doesNotMatch(prompt, /"offer":"Automação"/);
     assert.doesNotMatch(prompt, /Refazer o site/);
     return { optOut: false, draft: 'Oi! Como vocês organizam os pedidos de orçamento que chegam por mensagem?' };
   });
+});
+
+test('primeiro contato sobre processo interno reescreve soluções e exemplos antecipados', async () => {
+  const pool = { query: async sql => ({ rows: sql.includes('g.canonical_name') ? [{
+    canonical_name: 'Empresa de serviços', offer_type: 'Sistema sob medida',
+    fact: 'Oferece visita gratuita para orçamento.',
+    strategy: { benefit: 'Reunir pedidos de visita em um painel.' }
+  }] : [{ id: 'lead' }] }) };
+  for (const premature of ['Pensei em um sistema sob medida para os orçamentos.', 'Posso te mandar um exemplo de como isso ficaria?']) {
+    let turns = 0;
+    const message = await draftMessage(pool, 'lead', 'inicial', null, {}, async prompt => {
+      assert.doesNotMatch(prompt, /Reunir pedidos de visita em um painel/);
+      assert.match(prompt, /"goal":"Entender o fluxo atual antes de falar de soluções."/);
+      if (++turns === 1) return { optOut: false, draft: premature };
+      assert.match(prompt, /Reescreva a abordagem/);
+      return { optOut: false, draft: 'Oi! Vi que vocês oferecem visita gratuita para orçamento.\n\nComo a equipe organiza os pedidos de visita hoje?' };
+    });
+    assert.equal(turns, 2);
+    assert.match(message, /Como a equipe organiza os pedidos de visita hoje/);
+    assert.doesNotMatch(message, /sistema sob medida|mandar um exemplo/);
+  }
 });
 
 test('prospecção registra descoberta e grava o candidato válido mesmo se outro falhar', async () => {
