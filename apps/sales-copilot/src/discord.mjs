@@ -3,7 +3,7 @@ import {
   MessageFlags, PermissionFlagsBits, TextInputStyle, escapeMarkdown
 } from 'discord.js';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { command, leadDetails, leadPage, reviewLead, salesStages, stageLabel } from './crm.mjs';
+import { command, correctDiagnosis, diagnosisForm, leadDetails, leadPage, reviewLead, salesStages, stageLabel } from './crm.mjs';
 import { transaction } from './db.mjs';
 import { businessUrl, InputError, requireInput } from './input.mjs';
 import { messageScenarios } from './relationship.mjs';
@@ -83,17 +83,21 @@ async function leadCards(db, page, run, draftEnabled, heading = '', notice = '')
   const { leads, hasMore } = await leadPage(db, page, { size: 4, run });
   const cards = leads.map(lead => {
     const action = (kind, extra = '') => `sc:${kind}:${scope}:${page}:${lead.id}${extra}`;
-    const buttons = [button('Dossiê', ButtonStyle.Secondary, action('info'))];
-    if (lead.stage === 'needs_review') {
-      if (lead.evidence_id && lead.source_url) {
-        try {
-          const url = businessUrl(lead.source_url).href;
-          buttons.unshift({ type: ComponentType.Button, style: ButtonStyle.Link, label: 'Fonte', url });
-          buttons.push(button('Aprovar', ButtonStyle.Success, action('approve', `:${lead.evidence_id.slice(0, 10)}`), '✅'));
-        } catch (error) {
-          if (!(error instanceof InputError)) throw error;
-        }
+    const buttons = [button('Dossiê', ButtonStyle.Secondary, action('info')),
+      button('Corrigir diagnóstico', ButtonStyle.Secondary, action('correct'), '✏️')];
+    let sourceAvailable = false;
+    if (lead.source_url) {
+      try {
+        const url = businessUrl(lead.source_url).href;
+        buttons.unshift({ type: ComponentType.Button, style: ButtonStyle.Link, label: 'Fonte', url });
+        sourceAvailable = true;
+      } catch (error) {
+        if (!(error instanceof InputError)) throw error;
       }
+    }
+    if (lead.stage === 'needs_review') {
+      const evidenceKey = lead.diagnosis_version ? `v${lead.diagnosis_version}` : sourceAvailable && lead.evidence_id?.slice(0, 10);
+      if (evidenceKey) buttons.push(button('Aprovar', ButtonStyle.Success, action('approve', `:${evidenceKey}`), '✅'));
       buttons.push(button('Rejeitar', ButtonStyle.Danger, action('reject'), '✖️'));
     }
     if (draftEnabled && lead.stage === 'ready_for_contact') {
@@ -103,8 +107,9 @@ async function leadCards(db, page, run, draftEnabled, heading = '', notice = '')
     }
     const title = escapeMarkdown(lead.canonical_name.replace(/\s+/g, ' '));
     const description = escapeMarkdown([lead.offer_type, stageLabel[lead.stage], lead.priority_score != null && `Prioridade ${lead.priority_score}/100`].filter(Boolean).join(' · '));
+    const claim = lead.claim ? `\n${lead.diagnosis_version ? '**Seu diagnóstico**\n' : ''}${escapeMarkdown(lead.claim)}` : '';
     return { type: ComponentType.Container, components: [
-      label(`**${title}**\n${description}${lead.claim ? `\n${escapeMarkdown(lead.claim)}` : ''}`),
+      label(`**${title}**\n${description}${claim}`),
       actionRow(buttons)
     ] };
   });
@@ -132,6 +137,28 @@ async function acceptLeadComponent(pool, interaction, draft, now) {
   const page = Number(pageValue);
   const identityOk = scope && idPattern.test(scope) && Number.isInteger(page) && page >= 1 && page <= 1000;
   if (!identityOk || (action !== 'page' && (!id || !idPattern.test(id)))) return false;
+  if (interaction.isButton?.() && action === 'correct') {
+    try {
+      const current = await diagnosisForm(pool, id);
+      const field = (key, caption, value, max_length, style, required) => ({
+        type: ComponentType.Label, label: caption,
+        component: { type: ComponentType.TextInput, custom_id: key, max_length, style, required,
+          ...(value && value.length <= max_length && { value }) }
+      });
+      await interaction.showModal({ custom_id: `sc:save:${scope}:${page}:${id}:${current.version}`,
+        title: 'Corrigir diagnóstico',
+        components: [
+          field('oferta', 'Oferta adequada ao negócio', current.offer_type, 80, TextInputStyle.Short, true),
+          field('diagnostico', 'Seu diagnóstico', current.observation, 420, TextInputStyle.Paragraph, true),
+          field('fonte', 'Link da fonte, se houver', current.source_url, 1500, TextInputStyle.Short, false)
+        ] });
+    } catch (error) {
+      await interaction.reply({ content: error instanceof InputError ? error.message : 'Falha ao abrir o diagnóstico. Tente novamente.',
+        flags: MessageFlags.Ephemeral, allowedMentions: noMentions });
+      if (!(error instanceof InputError)) throw error;
+    }
+    return true;
+  }
   if (interaction.isStringSelectMenu?.() && action === 'select') {
     const scenario = interaction.values[0];
     if (!messageChoices.some(choice => choice.value === scenario)) return false;
@@ -145,11 +172,17 @@ async function acceptLeadComponent(pool, interaction, draft, now) {
     });
     return true;
   }
-  if (interaction.isButton?.() && ['approve', 'reject', 'page'].includes(action)) {
+  const isCorrection = interaction.isModalSubmit?.() && action === 'save' && /^\d{1,10}$/.test(extra);
+  if (isCorrection || (interaction.isButton?.() && ['approve', 'reject', 'page'].includes(action))) {
     await interaction.deferUpdate();
     let notice = '';
     try {
-      if (action !== 'page') {
+      if (isCorrection) {
+        const field = name => interaction.fields.getTextInputValue(name);
+        await transaction(pool, db => correctDiagnosis(db, id, Number(extra),
+          { offer: field('oferta'), observation: field('diagnostico'), source: field('fonte') }, now));
+        notice = 'Diagnóstico atualizado. O agente usa esta versão nas próximas mensagens.';
+      } else if (action !== 'page') {
         await transaction(pool, db => reviewLead(db, id, action, extra, now, `discord:${interaction.id}`));
         notice = action === 'approve' ? 'Oportunidade aprovada.' : 'Oportunidade rejeitada e removida da fila.';
       }

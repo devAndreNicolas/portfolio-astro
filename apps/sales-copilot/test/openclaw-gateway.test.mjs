@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { createOpenClawGateway } from '../src/openclaw-gateway.mjs';
 import { prospect } from '../src/prospect.mjs';
+import { relationshipModelError } from '../src/relationship.mjs';
 
 async function fixture(t, fetcher, options = {}) {
   const state = await mkdtemp(join(tmpdir(), 'sales-gateway-test-'));
@@ -83,4 +84,19 @@ test('aquecimento concorrente inicia um Gateway e encerra somente o processo ini
   assert.equal(launches, 1);
   gateway.close();
   assert.equal(stops, 1);
+});
+
+test('falha de autenticação identifica o login do agente de relacionamento', async t => {
+  const agent = 'sales-relationship';
+  const gateway = await fixture(t, async (url, options) => {
+    if (url.endsWith('/readyz')) return new Response(null);
+    if (url.endsWith('/v1/models')) return Response.json({ data: [{ id: `openclaw/${agent}` }] });
+    assert.equal(JSON.parse(options.body).model, `openclaw/${agent}`);
+    return Response.json({ error: { message: 'No route-compatible authentication source is configured for openai.' } }, { status: 401 });
+  });
+  await assert.rejects(gateway.complete('Mensagem fictícia', 'run-1', {}, agent), error => {
+    assert.equal(error.code, 'provider_auth');
+    assert.match(relationshipModelError(error, agent).message, /--method oauth --agent sales-relationship/);
+    return true;
+  });
 });

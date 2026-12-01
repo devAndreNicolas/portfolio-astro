@@ -11,6 +11,8 @@ Rode `pnpm.cmd --filter @portfolio/sales-copilot crm run` na raiz do projeto. No
 3. **Abordar.** Clique em **Mensagem** no card aprovado. O agente usa a evidência aprovada para escrever o primeiro contato. Revise, copie e envie pelo WhatsApp Business.
 4. **Acompanhar.** Depois de enviar, preencha `/contato` com a data do próximo passo e um resumo breve. Por exemplo, use `2026-12-05T09:00-03:00` e *Perguntei como organizam os pedidos de orçamento*. Use `/hoje` para ver o que está vencido ou próximo.
 
+**Corrigir diagnóstico** fica no card de toda oportunidade ativa, inclusive após aprovação e contato. O formulário abre com os dados atuais e permite trocar a oferta, reescrever o diagnóstico e atualizar ou limpar o link da fonte. O Copilot mantém a etapa, registra uma nova versão no dossiê e usa o diagnóstico corrigido nas próximas mensagens. Se você já tinha gerado um rascunho, clique em **Mensagem** de novo para atualizá-lo.
+
 ### O que fazer depois do primeiro contato
 
 Clique em **Mensagem** no card de uma oportunidade já contatada, selecione a situação e acrescente o contexto da conversa. O agente usa o histórico do lead e esse contexto para criar a mensagem. O sistema confere o formato e bloqueia links, preços, campos em aberto e promessas explícitas detectadas. Revise a precisão e o tom antes do envio. O comando `/mensagem` também está disponível.
@@ -155,7 +157,7 @@ A checagem de prontidão tem prazo de quatro minutos e usa apenas `/readyz` e `/
 
 Use o perfil dedicado `sales`, com gateway loopback sem canais e agentes separados para pesquisa e relacionamento. O [modelo de configuração](openclaw.example.json) habilita busca web e navegador no pesquisador, desabilita JavaScript arbitrário e aplica a política estrita de rede privada. O host inicial `example.com` serve para teste do navegador dedicado. Campanhas personalizadas podem usar outros hosts autorizados. A campanha padrão valida as URLs retornadas antes de gravar. [Configuração de ferramentas](https://docs.openclaw.ai/gateway/config-tools/tool-policy) · [Segurança do navegador](https://docs.openclaw.ai/tools/browser/security)
 
-Defina `SALES_OPENCLAW_ENTRY` como caminho absoluto para o executável ou entrypoint JavaScript local. O comando `crm claw` usa o perfil local do CRM. Autorize o login pelo navegador e selecione um modelo da assinatura compatível com `openai-chatgpt-responses` e busca hospedada. A configuração de exemplo compartilha a credencial de `sales-research` com `sales-relationship`. [OpenAI no OpenClaw](https://docs.openclaw.ai/providers/openai/setup) · [CLI de agentes](https://docs.openclaw.ai/cli/agent)
+Defina `SALES_OPENCLAW_ENTRY` como caminho absoluto para o executável ou entrypoint JavaScript local. O comando `crm claw` usa o perfil local do CRM. Autorize o login pelo navegador e selecione um modelo da assinatura compatível com `openai-chatgpt-responses` e busca hospedada. O agente de relacionamento precisa ter seu próprio login ou acesso a um login no armazenamento compartilhado do OpenClaw. [OpenAI no OpenClaw](https://docs.openclaw.ai/providers/openai/setup) · [CLI de agentes](https://docs.openclaw.ai/cli/agent)
 
 ```powershell
 pnpm --filter @portfolio/sales-copilot crm claw config validate
@@ -166,3 +168,9 @@ pnpm --filter @portfolio/sales-copilot crm research ID
 Após validar a campanha piloto, configure `SALES_CAMPAIGN_ID` e `SALES_AUTOMATIONS=1`. O worker roda pesquisa às 08h em dias úteis, dossiês às 12h30, revisão às 17h30 e resumo aos sábados às 10h (Maceió). Atrasos só são recuperados no próprio dia para esses horários. Os lembretes persistidos recuperam vencimentos anteriores. Há uma tentativa de pesquisa por campanha e dia, inclusive quando há falha de quota ou interrupção.
 
 Para habilitar análise de resumos em linguagem natural pelo Telegram ou Discord, configure um agente separado, sem acesso a ferramentas, em `SALES_RELATIONSHIP_AGENT`. Use `/interpretar` com o ID e um resumo sem dados pessoais, pois ele será encaminhado ao modelo. O bot devolve um rascunho e solicita confirmação da data ou do pedido de não contato. O operador confirma com `/resposta` ou `/parar`.
+
+Se o Discord informar que o agente de relacionamento está sem login, encerre o worker, entre na sua conta pelo navegador com o comando abaixo e inicie `crm run` novamente. Use o ID configurado em `SALES_RELATIONSHIP_AGENT` se ele for diferente de `sales-relationship`. [Autenticação por agente](https://docs.openclaw.ai/cli/models#auth-profiles)
+
+```powershell
+pnpm.cmd --filter @portfolio/sales-copilot crm claw models auth login --provider openai --method oauth --agent sales-relationship
+```

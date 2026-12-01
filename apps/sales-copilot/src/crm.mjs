@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { row } from './db.mjs';
-import { cleanText, formatDate, instant, requireInput } from './input.mjs';
+import { businessUrl, cleanText, formatDate, InputError, instant, requireInput } from './input.mjs';
 
 const terminal = ['won', 'lost', 'discarded', 'opted_out'];
 export const salesStages = ['contacted', 'talking', 'nurture', 'proposal', 'negotiation', 'no_response', 'discovery'];
@@ -42,6 +42,7 @@ const guide = [
   '4. Depois de enviar, use `/contato` com um resumo e a próxima data. `/hoje` mostra o que precisa de atenção.',
   '**Quando a conversa avançar**',
   'Use **Mensagem** no card para escolher a situação e informar o contexto da conversa. Use `/interpretar` quando quiser ajuda para entender uma resposta e decidir o próximo passo.',
+  'Use **Corrigir diagnóstico** quando sua avaliação mudar. A correção fica no dossiê e orienta as próximas mensagens.',
   'Registre a conversa com `/resposta`, mude o lembrete com `/followup` ou registre a proposta com `/proposta`. Use `/parar` se a pessoa pedir para encerrar o contato.',
   'Para datas, use o formato `2026-12-05T09:00-03:00`. Veja a lista de comandos em `/ajuda`.'
 ].join('\n');
@@ -65,10 +66,10 @@ export async function summary(db, now) {
 }
 
 export async function leadDetails(db, id) {
-  const lead = await row(db, `SELECT o.id,o.stage,o.offer_type,o.next_action_at,o.priority_score,g.canonical_name,d.content_json,
+  const lead = await row(db, `SELECT o.id,o.stage,o.offer_type,o.next_action_at,o.priority_score,g.canonical_name,d.content_json,d.version,
       EXISTS (SELECT 1 FROM suppression_list s WHERE s.organization_id=g.id) AS suppressed
     FROM opportunities o JOIN organizations g ON g.id=o.organization_id
-    LEFT JOIN LATERAL (SELECT content_json FROM dossiers WHERE opportunity_id=o.id ORDER BY version DESC LIMIT 1) d ON TRUE
+    LEFT JOIN LATERAL (SELECT content_json,version FROM dossiers WHERE opportunity_id=o.id ORDER BY version DESC LIMIT 1) d ON TRUE
     WHERE o.id=$1`, [id]);
   requireInput(lead, 'Oportunidade não encontrada. Use /leads para obter o ID.');
   const evidence = (await db.query(`SELECT id,claim,source_url,observation_status,observed_at FROM evidence
@@ -76,9 +77,13 @@ export async function leadDetails(db, id) {
   const interactions = (await db.query(`SELECT summary,occurred_at FROM interactions WHERE opportunity_id=$1
     ORDER BY occurred_at DESC LIMIT 2`, [id])).rows;
   const dossier = lead.content_json;
+  const diagnosis = dossier?.manualDiagnosis;
+  const previousDiagnoses = diagnosis ? (await db.query(`SELECT version,content_json->'manualDiagnosis' AS diagnosis
+    FROM dossiers WHERE opportunity_id=$1 AND version < $2 AND content_json ? 'manualDiagnosis'
+    ORDER BY version DESC LIMIT 3`, [id, lead.version])).rows : [];
   const showDraft = dossier && !lead.suppressed && !terminal.includes(lead.stage);
   const nextStep = lead.suppressed ? 'Pedido de não contato registrado.' :
-    lead.stage === 'needs_review' ? 'Confira a fonte e use /aprovar com o ID da evidência abaixo.' :
+    lead.stage === 'needs_review' ? (diagnosis ? 'Confira a correção e aprove no card.' : 'Confira a fonte antes de aprovar.') :
     lead.stage === 'ready_for_contact' ? 'Use /mensagem para preparar o primeiro contato por WhatsApp.' :
     salesStages.includes(lead.stage) ? 'Use /mensagem para preparar a próxima abordagem ou /interpretar para analisar uma resposta.' : '';
   return [
@@ -87,10 +92,52 @@ export async function leadDetails(db, id) {
     lead.priority_score !== null && `Prioridade: ${lead.priority_score}/100`,
     lead.next_action_at && `Próxima ação: ${formatDate(lead.next_action_at)}`,
     dossier?.websiteStatus === 'not_verified' && 'Site ainda não verificado.',
+    diagnosis && `**Diagnóstico corrigido por você · versão ${lead.version}**\n${diagnosis.observation}${diagnosis.sourceUrl ? `\n${diagnosis.sourceUrl}` : ''}`,
+    diagnosis && evidence.length > 0 && '**Evidências anteriores**',
     ...evidence.map(item => `${item.observation_status} • ${item.claim}\n${item.source_url}\n${formatDate(item.observed_at)} • Evidência ${item.id}`),
-    showDraft && `Escopo sugerido: ${dossier.scope}\nIdeia de abordagem do dossiê: ${dossier.outreach}\nPerguntas: ${dossier.questions.join(' / ')}\nObjeção: ${dossier.objection}`,
+    showDraft && !diagnosis && `Escopo sugerido: ${dossier.scope}\nIdeia de abordagem do dossiê: ${dossier.outreach}\nPerguntas: ${dossier.questions.join(' / ')}\nObjeção: ${dossier.objection}`,
+    ...previousDiagnoses.map(item => `**Diagnóstico anterior · versão ${item.version}**\n${item.diagnosis.observation}`),
     ...interactions.map(item => `${formatDate(item.occurred_at)} • ${item.summary}`)
   ].filter(Boolean).join('\n\n');
+}
+
+export async function diagnosisForm(db, id) {
+  const lead = await row(db, `SELECT o.offer_type,COALESCE(d.version,0) AS version,
+      COALESCE(d.content_json->'manualDiagnosis'->>'observation',e.claim,d.content_json->>'scope') AS observation,
+      CASE WHEN d.content_json ? 'manualDiagnosis' THEN d.content_json->'manualDiagnosis'->>'sourceUrl'
+        ELSE e.source_url END AS source_url
+    FROM opportunities o
+    LEFT JOIN LATERAL (SELECT version,content_json FROM dossiers WHERE opportunity_id=o.id ORDER BY version DESC LIMIT 1) d ON TRUE
+    LEFT JOIN LATERAL (SELECT claim,source_url FROM evidence WHERE opportunity_id=o.id
+      AND observation_status <> 'invalidated'
+      ORDER BY (observation_status='verified') DESC,observed_at DESC,id LIMIT 1) e ON TRUE
+    WHERE o.id=$1 AND ${active}
+      AND NOT EXISTS (SELECT 1 FROM suppression_list s WHERE s.organization_id=o.organization_id)`, [id]);
+  requireInput(lead, 'Escolha uma oportunidade ativa.');
+  return lead;
+}
+
+export async function correctDiagnosis(db, id, expectedVersion, input, now) {
+  const offer = cleanText(input.offer, 'a oferta', 80);
+  const observation = cleanText(input.observation, 'o diagnóstico', 420);
+  const sourceUrl = input.source?.trim() ? businessUrl(cleanText(input.source, 'a fonte', 1500)).href : null;
+  const lead = await row(db, `SELECT o.offer_type,o.stage FROM opportunities o WHERE o.id=$1 AND ${active}
+    AND NOT EXISTS (SELECT 1 FROM suppression_list s WHERE s.organization_id=o.organization_id) FOR UPDATE OF o`, [id]);
+  requireInput(lead, 'Escolha uma oportunidade ativa.');
+  const previous = await row(db, `SELECT id,version,content_json,approved_at FROM dossiers WHERE opportunity_id=$1
+    ORDER BY version DESC LIMIT 1`, [id]);
+  requireInput((previous?.version ?? 0) === expectedVersion, 'O diagnóstico já mudou. Abra Corrigir diagnóstico novamente.');
+  const version = expectedVersion + 1;
+  const content = { websiteStatus: previous?.content_json?.websiteStatus, manualDiagnosis: { observation, sourceUrl } };
+  await db.query(`INSERT INTO dossiers (id,opportunity_id,version,content_json,approved_at,created_at)
+    VALUES ($1,$2,$3,$4,$5,$6)`, [randomUUID(), id, version, JSON.stringify(content), previous?.approved_at ?? null, now]);
+  try {
+    await db.query('UPDATE opportunities SET offer_type=$2,updated_at=$3 WHERE id=$1', [id, offer, now]);
+  } catch (error) {
+    if (error.code !== '23505' || error.constraint !== 'opportunities_one_active_offer') throw error;
+    throw new InputError('Já existe outra oportunidade ativa com essa oferta para este negócio.');
+  }
+  await audit(db, id, 'diagnostico_corrigido', now, { version, previousOffer: lead.offer_type, offer });
 }
 
 async function cancelTasks(db, ids) {
@@ -152,11 +199,18 @@ async function change(db, verb, id, args, now, eventId, reviewOnly = false) {
     requireInput(lead.stage === 'needs_review', 'A oportunidade precisa estar em revisão.');
     const [evidenceId, score, extra] = args.split(/\s+/);
     requireInput(!extra && (score === undefined || /^\d{1,2}$|^100$/.test(score)), 'A prioridade deve ser um inteiro de 0 a 100.');
-    const verified = await db.query(`UPDATE evidence SET observation_status='verified',confidence='high'
-      WHERE id=$1 AND opportunity_id=$2 AND observation_status IN ('hypothesis','unknown')`, [evidenceId, id]);
-    requireInput(verified.rowCount === 1, 'Informe o ID de uma evidência que você conferiu neste dossiê.');
-    await db.query('UPDATE dossiers SET approved_at=$2 WHERE opportunity_id=$1', [id, now]);
-    await db.query("UPDATE opportunities SET priority_score=COALESCE($2,priority_score),evidence_confidence='high' WHERE id=$1", [id, score ?? null]);
+    const dossier = await row(db, `SELECT id,version,content_json FROM dossiers WHERE opportunity_id=$1
+      ORDER BY version DESC LIMIT 1`, [id]);
+    if (dossier?.content_json?.manualDiagnosis) {
+      requireInput(evidenceId === `v${dossier.version}`, 'Aprove o diagnóstico corrigido no card atualizado.');
+    } else {
+      const verified = await db.query(`UPDATE evidence SET observation_status='verified',confidence='high'
+        WHERE id=$1 AND opportunity_id=$2 AND observation_status IN ('hypothesis','unknown')`, [evidenceId, id]);
+      requireInput(verified.rowCount === 1, 'Informe o ID de uma evidência que você conferiu neste dossiê.');
+    }
+    if (dossier) await db.query('UPDATE dossiers SET approved_at=$2 WHERE id=$1', [dossier.id, now]);
+    await db.query('UPDATE opportunities SET priority_score=COALESCE($2,priority_score),evidence_confidence=$3 WHERE id=$1',
+      [id, score ?? null, dossier?.content_json?.manualDiagnosis ? 'medium' : 'high']);
     stage = 'ready_for_contact';
   } else {
     requireInput([...salesStages, 'ready_for_contact'].includes(lead.stage), 'Aprove o dossiê antes de registrar ações comerciais.');
@@ -200,6 +254,7 @@ export async function reviewLead(db, id, action, evidenceKey, now, eventId) {
     return change(db, 'descartar', id, 'confirmar Descartada na triagem do Discord.', now, eventId, true);
   }
   requireInput(action === 'approve', 'Ação de revisão inválida.');
+  if (/^v\d+$/.test(evidenceKey)) return change(db, 'aprovar', id, evidenceKey, now, eventId, true);
   const { rows } = await db.query(`SELECT id FROM evidence WHERE opportunity_id=$1 AND left(id,10)=$2
     AND observation_status IN ('hypothesis','unknown') LIMIT 2`, [id, evidenceKey]);
   requireInput(rows.length === 1, 'A evidência deste card mudou. Confira a lista atualizada.');
@@ -209,8 +264,12 @@ export async function reviewLead(db, id, action, evidenceKey, now, eventId) {
 export async function leadPage(db, page, { size = 15, run = null } = {}) {
   requireInput(Number.isSafeInteger(page) && page >= 1 && page <= 1000, 'Informe uma página de 1 a 1000.');
   const { rows } = await db.query(`SELECT o.id,o.stage,g.canonical_name,o.offer_type,o.priority_score,
-      e.id AS evidence_id,e.claim,e.source_url
+      e.id AS evidence_id,COALESCE(d.content_json->'manualDiagnosis'->>'observation',e.claim) AS claim,
+      CASE WHEN d.content_json ? 'manualDiagnosis' THEN d.content_json->'manualDiagnosis'->>'sourceUrl'
+        ELSE e.source_url END AS source_url,
+      CASE WHEN d.content_json ? 'manualDiagnosis' THEN d.version END AS diagnosis_version
     FROM opportunities o JOIN organizations g ON g.id=o.organization_id
+    LEFT JOIN LATERAL (SELECT version,content_json FROM dossiers WHERE opportunity_id=o.id ORDER BY version DESC LIMIT 1) d ON TRUE
     LEFT JOIN LATERAL (SELECT id,claim,source_url FROM evidence
       WHERE opportunity_id=o.id AND observation_status IN ('hypothesis','unknown')
       ORDER BY observed_at DESC,id LIMIT 1) e ON o.stage='needs_review'
@@ -220,9 +279,9 @@ export async function leadPage(db, page, { size = 15, run = null } = {}) {
   return { leads: rows.slice(0, size), hasMore: rows.length > size && page < 1000 };
 }
 
-async function audit(db, id, action, now) {
-  await db.query(`INSERT INTO audit_events(id,entity_type,entity_id,action,actor_type,occurred_at)
-    VALUES ($1,'opportunity',$2,$3,'owner',$4)`, [randomUUID(), id, action, now]);
+async function audit(db, id, action, now, payload = {}) {
+  await db.query(`INSERT INTO audit_events(id,entity_type,entity_id,action,actor_type,occurred_at,payload_json)
+    VALUES ($1,'opportunity',$2,$3,'owner',$4,$5)`, [randomUUID(), id, action, now, JSON.stringify(payload)]);
 }
 
 export async function command(db, text, now = new Date(), eventId = null) {

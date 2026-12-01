@@ -200,11 +200,14 @@ test('/prospectar pagina a própria rodada e o botão Mensagem abre a situação
 test('gerador usa fato aprovado, valida a saída e trata pedido de não contato', async () => {
   let available = true;
   const pool = { query: async (sql, params) => {
-    assert.deepEqual(params, ['lead']);
-    if (sql.includes('g.canonical_name')) return { rows: [{
+    if (sql.includes('g.canonical_name')) {
+      assert.deepEqual(params, ['lead']);
+      return { rows: [{
       canonical_name: 'Associação Exemplo', offer_type: 'Automação de processos',
       fact: 'A página explica que a equipe recebe inscrições por mensagem.', last_summary: 'Pediu detalhes.'
-    }] };
+      }] };
+    }
+    assert.deepEqual(params, ['lead', null]);
     return { rows: available ? [{ id: 'lead' }] : [] };
   } };
   const env = { SALES_RELATIONSHIP_AGENT: 'sales-relationship' };
@@ -220,7 +223,59 @@ test('gerador usa fato aprovado, valida a saída e trata pedido de não contato'
   assert.match(await draftMessage(pool, 'lead', 'recusa', 'Pediu que não entre em contato', env,
     async () => ({ optOut: true, draft: 'Não deve aparecer.' })), /^Possível pedido.*\/parar lead\.$/);
   available = false;
-  await assert.rejects(draftMessage(pool, 'lead', 'inicial', null, env, invoke), /situação desta oportunidade mudou/);
+  await assert.rejects(draftMessage(pool, 'lead', 'inicial', null, env, invoke), /situação ou o diagnóstico mudou/);
+});
+
+test('corrige diagnóstico já aprovado pelo card e usa a nova versão na mensagem', async () => {
+  const settings = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+  const approvedAt = new Date('2026-12-01T09:00:00Z');
+  const dossiers = [{ version: 1, approved_at: approvedAt, content_json: { scope: 'Refazer o site' } }];
+  const lead = { id: 'lead', canonical_name: 'Clínica', offer_type: 'Site', stage: 'ready_for_contact' };
+  let shown;
+  const query = async (sql, params) => {
+    const latest = dossiers.at(-1);
+    if (sql.startsWith('SELECT o.offer_type,COALESCE')) return { rows: [{
+      offer_type: lead.offer_type, version: latest.version, observation: 'Site atual', source_url: 'https://example.com/'
+    }] };
+    if (sql.startsWith('SELECT o.offer_type,o.stage')) return { rows: [lead] };
+    if (sql.startsWith('SELECT id,version,content_json,approved_at')) return { rows: [latest] };
+    if (sql.startsWith('INSERT INTO dossiers')) {
+      dossiers.push({ version: params[2], content_json: JSON.parse(params[3]), approved_at: params[4] });
+    }
+    if (sql.startsWith('UPDATE opportunities SET offer_type')) lead.offer_type = params[1];
+    if (sql.includes('AS diagnosis_version')) return { rows: [{ ...lead, diagnosis_version: latest.version,
+      claim: latest.content_json.manualDiagnosis?.observation }] };
+    if (sql.includes('AS manual_diagnosis')) return { rows: [{ ...lead, version: latest.version,
+      manual_diagnosis: latest.content_json.manualDiagnosis.observation, fact: null }] };
+    if (sql.includes('IS NOT DISTINCT FROM')) return { rows: params[1] === latest.version ? [lead] : [] };
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  const save = async payload => { shown = payload; };
+  const handle = overrides => acceptDiscordCommand(pool, discordInteraction(settings, {
+    deferUpdate: async () => {}, editReply: save, showModal: save, isChatInputCommand: () => false, ...overrides
+  }), settings, null, new Date(), null, async () => 'Rascunho');
+  await handle({ customId: 'sc:correct:all:1:lead', isButton: () => true });
+  assert.equal(shown.components[0].component.value, 'Site');
+  const form = { customId: shown.custom_id, isModalSubmit: () => true, fields: { getTextInputValue: name => ({
+    oferta: 'Automação', diagnostico: 'A equipe recebe orçamentos por mensagem.', fonte: ''
+  })[name] } };
+  await handle(form);
+  assert.equal(lead.stage, 'ready_for_contact');
+  assert.equal(lead.offer_type, 'Automação');
+  assert.equal(dossiers.length, 2);
+  assert.equal(dossiers[1].approved_at, approvedAt);
+  assert.equal(dossiers[1].content_json.manualDiagnosis.sourceUrl, null);
+  assert.match(JSON.stringify(shown), /Seu diagnóstico.*Mensagem/);
+  await handle(form);
+  assert.equal(dossiers.length, 2);
+  assert.match(shown.components[0].content, /já mudou/);
+  await draftMessage(pool, 'lead', 'inicial', null, {}, async prompt => {
+    assert.match(prompt, /orçamentos por mensagem/);
+    assert.match(prompt, /"offer":"Automação"/);
+    assert.doesNotMatch(prompt, /Refazer o site/);
+    return { optOut: false, draft: 'Oi! Como vocês organizam os pedidos de orçamento que chegam por mensagem?' };
+  });
 });
 
 test('prospecção registra descoberta e grava o candidato válido mesmo se outro falhar', async () => {

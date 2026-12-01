@@ -172,8 +172,13 @@ export function createOpenClawGateway(env, {
         throw new GatewayError('provider_http_error');
       }
       const text = body?.choices?.[0]?.message?.content;
-      requireInput(typeof text === 'string' && text.length <= 512_000, 'Resposta do Gateway fora do contrato.');
-      return parseAgentJson(text);
+      if (typeof text !== 'string' || text.length > 512_000) throw new GatewayError('invalid_response');
+      try {
+        return parseAgentJson(text);
+      } catch (error) {
+        if (error instanceof SyntaxError) throw new GatewayError('invalid_response');
+        throw error;
+      }
     },
     close() {
       shutdown.abort();
