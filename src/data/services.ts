@@ -61,9 +61,9 @@ const plannedServices = [
 export const services: Service[] = [
   digital({
     slug: "desenvolvimento-de-sistemas", name: "Desenvolvimento de sistemas", featured: true,
-    headline: "Um sistema sob medida para as regras do seu negócio.",
+    headline: "Um sistema que acompanha a forma como sua empresa trabalha.",
     shortDescription: "Crie um produto digital ou um sistema interno que acompanhe as regras, os dados e os fluxos do seu negócio.",
-    description: "Desenvolvo desde uma ferramenta para uma tarefa específica até uma plataforma em que várias equipes e sistemas trabalham juntos. O desenho parte de quem vai usar, das regras da operação e do que precisa acontecer quando algo sai do previsto.",
+    description: "Desenvolvo ferramentas internas, CRMs e produtos digitais para os fluxos da sua empresa. Um pedido pode passar por responsáveis diferentes, com acessos e histórico definidos. Começamos pelo que precisa funcionar primeiro e planejamos a evolução.",
     audience: "Empresas com fluxos próprios e profissionais que precisam lançar ou evoluir um produto digital.",
     useCases: ["Portal para clientes e equipes com acessos distintos", "Fluxo de aprovação entre áreas, com regras e histórico", "Produto digital que integra serviços externos e processa tarefas em segundo plano"],
     benefits: ["Regras do negócio refletidas no software", "Acesso e responsabilidades definidos por função", "Histórico de decisões e falhas que a equipe pode consultar"],
@@ -77,9 +77,9 @@ export const services: Service[] = [
   }),
   digital({
     slug: "landing-pages", name: "Landing pages", featured: true,
-    headline: "Uma página para transformar interesse em contato.",
+    headline: "Uma página que ajuda quem conhece sua oferta a dar o próximo passo.",
     shortDescription: "Uma página focada em uma oferta, com um caminho claro para a pessoa pedir orçamento ou se cadastrar.",
-    description: "Quem chega de um anúncio precisa reconhecer a oferta e saber o que fazer em seguida. Eu crio a página em torno dessa decisão e preparo a medição da ação combinada.",
+    description: "Crio páginas para campanhas, lançamentos e eventos, com uma mensagem clara e um caminho para pedir orçamento ou se inscrever. A medição da ação pode fazer parte do escopo combinado.",
     audience: "Profissionais autônomos, pequenos negócios e empresas com uma oferta específica ou campanha segmentada.",
     useCases: ["Página para um serviço anunciado no Google", "Captação de inscrições para um evento", "Campanha de lançamento com contato direto"],
     benefits: ["Mensagem alinhada ao anúncio", "Chamada para ação fácil de localizar no celular", "Identificação da origem da campanha"],
@@ -93,7 +93,7 @@ export const services: Service[] = [
   }),
   digital({
     slug: "desenvolvimento-de-sites", name: "Criação de sites", featured: false,
-    headline: "Um site que explica seu trabalho e facilita o contato.",
+    headline: "Um site onde seus clientes encontram seus serviços e sabem como entrar em contato.",
     shortDescription: "Apresente sua empresa, organize seus serviços e dê aos clientes um caminho direto para falar com você.",
     description: "Organizo as páginas em torno das perguntas que um cliente faz antes de contratar. O escopo pode incluir conteúdo institucional, catálogo de serviços, projetos e contato.",
     audience: "Empresas locais e profissionais autônomos que precisam de um endereço próprio para apresentar o trabalho.",
@@ -109,9 +109,9 @@ export const services: Service[] = [
   }),
   digital({
     slug: "automacao-de-processos", name: "Automação de processos", featured: true,
-    headline: "Tire o trabalho repetitivo da sua rotina.",
+    headline: "Menos tarefas repetitivas para sua equipe acompanhar.",
     shortDescription: "Transforme cópias manuais, avisos e tarefas repetidas em fluxos com regras e responsáveis claros.",
-    description: "Mapeio as etapas que se repetem e identifico onde vale automatizar. O fluxo pode registrar dados, enviar avisos ou encaminhar exceções para revisão.",
+    description: "Se sua equipe copia pedidos de um formulário para uma planilha, por exemplo, um fluxo pode registrar os dados, avisar o responsável e encaminhar exceções para revisão. Avalio as ferramentas e regras antes de definir a automação.",
     audience: "Empresas e equipes pequenas que repetem tarefas em planilhas, e-mails, formulários ou ferramentas internas.",
     useCases: ["Organizar solicitações recebidas em formulários", "Enviar lembretes a partir de prazos", "Encaminhar pedidos conforme a categoria"],
     benefits: ["Menos cópia e conferência manual", "Critérios consistentes de encaminhamento", "Exceções visíveis para quem pode resolvê-las"],
@@ -125,9 +125,9 @@ export const services: Service[] = [
   }),
   digital({
     slug: "bots-whatsapp", name: "Bots de WhatsApp", featured: false,
-    headline: "Organize as primeiras mensagens do atendimento.",
+    headline: "Um bot para orientar clientes e encaminhar o atendimento.",
     shortDescription: "Automatize perguntas frequentes, coleta de informações iniciais e encaminhamento para atendimento humano.",
-    description: "Um bot pode receber a primeira mensagem, orientar o cliente e encaminhar a conversa com o contexto necessário. Defino com você em que ponto uma pessoa precisa assumir.",
+    description: "Um bot pode responder dúvidas frequentes, coletar informações e passar a conversa para sua equipe com o contexto necessário. Definimos juntos quando uma pessoa precisa assumir.",
     audience: "Negócios que recebem dúvidas recorrentes e solicitações comerciais pelo WhatsApp.",
     useCases: ["Triagem por assunto", "Respostas sobre serviços e horários", "Coleta de informações antes do atendimento"],
     benefits: ["Solicitações chegam com contexto", "Respostas consistentes para dúvidas recorrentes", "Encaminhamento para atendimento humano"],
@@ -141,9 +141,9 @@ export const services: Service[] = [
   }),
   digital({
     slug: "integracoes-de-sistemas", name: "Integrações de sistemas", featured: false,
-    headline: "Faça suas ferramentas trabalharem juntas.",
+    headline: "Leve as informações de uma ferramenta para outra.",
     shortDescription: "Conecte aplicações e APIs para registrar, consultar ou sincronizar informações entre sistemas.",
-    description: "Quando cada ferramenta guarda uma parte do processo, alguém acaba fazendo a ponte à mão. Posso conectar os sistemas e definir como tratar permissões, duplicidades e falhas.",
+    description: "Um contato recebido no site pode seguir para o CRM, por exemplo. Avalio como conectar suas ferramentas e como tratar permissões, duplicidades e falhas na troca de dados.",
     audience: "Negócios que precisam trocar informações entre ferramentas internas e serviços externos.",
     useCases: ["Levar um contato do site ao CRM", "Atualizar pedidos em uma ferramenta interna", "Consumir dados de uma API num painel"],
     benefits: ["Menos retrabalho ao recadastrar informações", "Responsabilidade clara sobre cada dado", "Falhas rastreáveis para investigação"],
@@ -159,7 +159,7 @@ export const services: Service[] = [
     slug: "manutencao-de-sistemas", name: "Diagnóstico e manutenção de software", featured: false,
     headline: "Descubra o que está falhando no seu software.",
     shortDescription: "Investigo falhas, lentidão e dados inconsistentes para explicar o que encontrei e o que vale corrigir primeiro.",
-    description: "Investigo os sintomas, tento reproduzir o problema e analiso os registros, o código ou as integrações a que tenho acesso. Com os achados, explico o que está confirmado, o impacto na operação e quais correções ou melhorias fazem sentido.",
+    description: "Investigo os sintomas, os registros, o código ou as integrações disponíveis. Apresento os achados, o que foi possível confirmar e as correções ou melhorias que fazem sentido priorizar. A investigação pode ser contratada separadamente.",
     audience: "Empresas e profissionais que já possuem software e precisam corrigir falhas ou adicionar funcionalidades.",
     useCases: ["Investigar por que um erro aparece em alguns cadastros", "Descobrir por que uma página ou consulta ficou lenta", "Entender por que dois sistemas mostram dados diferentes"],
     benefits: ["Prioridade para o que afeta a operação", "Mudanças verificadas antes da publicação", "Planejamento das melhorias seguintes"],
@@ -184,7 +184,7 @@ export const generalFAQ: FAQ[] = [
   { question: "Preciso saber qual serviço contratar?", answer: "Pode começar me contando o que está acontecendo. Eu avalio com você se o melhor caminho é aproveitar uma ferramenta existente, integrar sistemas ou desenvolver algo novo." },
   { question: "Você atende empresas e pessoas físicas?", answer: "Sim. Atendo empresas, profissionais autônomos e pessoas físicas com demandas que podem ser resolvidas com software." },
   { question: "Você atende em Maceió e remotamente?", answer: "Sim. Trabalho a partir de Maceió, Alagoas, e também atendo remotamente para serviços digitais." },
-  { question: "Quanto custa e como o prazo é definido?", answer: "O valor e o prazo são definidos na proposta, considerando o escopo, as integrações, os materiais disponíveis e as etapas de validação." },
+  { question: "Quanto custa e como o prazo é definido?", answer: "Busco uma solução com bom custo-benefício para sua necessidade. O valor e o prazo são definidos na proposta, considerando escopo, integrações, materiais e validações." },
   { question: "Posso contratar suporte depois da entrega?", answer: "Sim. Podemos combinar manutenção e suporte conforme o projeto e a disponibilidade." },
   { question: "Quais serviços estão disponíveis hoje?", answer: "Diagnóstico e manutenção de software, desenvolvimento de sistemas, landing pages, sites, automação, bots de WhatsApp e integrações." },
 ];
@@ -194,5 +194,5 @@ export const hiringSteps = [
   ["Avaliação inicial", "Entendo o cenário e avalio o que precisa ser investigado ou feito."],
   ["Proposta", "Combinamos prazo, investimento e o que entra no escopo."],
   ["Execução", "Faço o diagnóstico, a implementação ou ambos, conforme a proposta."],
-  ["Entrega", "Você valida o trabalho e alinhamos o suporte previsto."],
+  ["Entrega e acompanhamento", "Você valida o trabalho. Manutenção e melhorias podem ser combinadas conforme a proposta."],
 ] as const;

@@ -6,7 +6,7 @@ const { service, title = "O que precisa funcionar melhor?" } = Astro.props;
 ---
 <section class="studio-quote">
   <div class="studio-wrap quote-inner">
-    <div><p class="label">Vamos conversar</p><h2>{title}</h2><p>Conte como você lida com isso hoje e o que gostaria de mudar.</p></div>
-    <Button href={quotePath(service)} variant="light" event="quote_requested" service={service}>Solicitar orçamento</Button>
+    <div><p class="label">Vamos conversar</p><h2>{title}</h2><p>Conte como você trabalha hoje e o que gostaria de mudar. Podemos definir juntos o próximo passo.</p></div>
+    <Button href={quotePath(service)} variant="light" event="quote_requested" service={service}>Conversar sobre meu projeto</Button>
   </div>
 </section>

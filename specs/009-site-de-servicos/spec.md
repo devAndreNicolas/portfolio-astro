@@ -1,5 +1,9 @@
 # Site de serviços independentes
 
+## Posicionamento e copy comercial
+
+A comunicação atende empresas de diferentes portes e apresenta André como desenvolvedor que investiga problemas, entende a operação e cria oportunidades com tecnologias atuais. O atendimento direto inclui avaliar prioridades e acompanhar a evolução conforme o combinado, considerando os objetivos e recursos do negócio. Sistemas, sites, landing pages, bots, automações, integrações e CRM são exemplos de soluções. O investimento busca bom custo-benefício e é definido conforme o escopo. Manutenção e melhorias podem ser combinadas na proposta. A home, o catálogo, as páginas de serviço, sobre e contato devem explicar situações, entregas e próximos passos em linguagem acessível. Projetos citados devem identificar a contribuição de André e usar evidências documentadas. Manter metadados e dados estruturados coerentes com o conteúdo.
+
 A página inicial apresenta a contratação direta de André Nicolas para resolver problemas de negócio com software em Maceió e remotamente. O diagnóstico aparece na abertura, no catálogo e no processo de contratação, junto à evolução de software existente, à integração de ferramentas e ao desenvolvimento sob medida. Relatos reais podem entrar com texto, atribuição e autorização de publicação.
 
 ## Implementação

@@ -14,30 +14,30 @@ import { testimonials } from "../data/testimonials";
 const origin = Astro.site ?? Astro.url;
 const structuredData = [{ "@type": "WebSite", name: `${business.name} · Serviços de tecnologia`, url: origin.href, inLanguage: "pt-BR", publisher: { "@id": identity(origin)["@id"] } }];
 const situations = [
-  { title: "Seu software está falhando?", description: "Investigo erros recorrentes, lentidão e integrações instáveis. Você entende o que está acontecendo e quais correções vale priorizar.", href: "/servicos/manutencao-de-sistemas/" },
-  { title: "Suas ferramentas precisam conversar.", description: "Conecto ferramentas de vendas, atendimento e operação para que informações circulem entre elas e a equipe consiga acompanhar falhas e exceções.", href: "/servicos/integracoes-de-sistemas/" },
-  { title: "Você precisa de um sistema próprio?", description: "Desenvolvo ferramentas internas e produtos digitais com as regras, os acessos e as integrações que a sua operação pede.", href: "/servicos/desenvolvimento-de-sistemas/" },
+  { title: "Quer vender e atender melhor?", description: "Sites, landing pages e bots ajudam clientes a conhecer sua oferta e iniciar uma conversa com sua equipe.", href: "/servicos/landing-pages/" },
+  { title: "Sua equipe repete tarefas?", description: "Automações e integrações podem levar informações entre formulários, CRM e outras ferramentas, com regras e acompanhamento de falhas.", href: "/servicos/automacao-de-processos/" },
+  { title: "Seu sistema precisa evoluir?", description: "Investigo falhas e desenvolvo sistemas com os fluxos, acessos e integrações que sua operação precisa.", href: "/servicos/desenvolvimento-de-sistemas/" },
 ];
 ---
-<StudioLayout title="Soluções de software em Maceió | André Nicolas" description="Diagnóstico, desenvolvimento e melhoria de software em Maceió e remotamente. Integrações, automação e soluções sob medida com atendimento direto." structuredData={structuredData}>
+<StudioLayout title="Tecnologia para empresas em Maceió | André Nicolas" description="Sistemas, sites, bots, automações e integrações para empresas, com atendimento direto em Maceió e remoto." structuredData={structuredData}>
   <section class="studio-wrap home-hero">
     <div class="hero-copy">
       <p class="label location"><span aria-hidden="true"></span>Maceió, AL · Atendimento remoto</p>
-      <h1>Software que faz o trabalho <em>andar.</em></h1>
-      <p class="lead">Resolvo problemas de negócio com software. Faço diagnóstico, melhoro o que você já usa, conecto ferramentas e desenvolvo soluções sob medida.</p>
-      <div class="action-row"><Button href="/contato/" event="quote_requested">Solicitar orçamento</Button><a class="text-link" href="/servicos/">Ver serviços <span aria-hidden="true">↗</span></a></div>
+      <h1>Tecnologia para seu negócio <em>avançar.</em></h1>
+      <p class="lead">Investigo o que está atrapalhando sua empresa e desenvolvo soluções com tecnologia atual. De sites e sistemas a bots, automações e integrações com CRM, com investimento pensado para sua necessidade.</p>
+      <div class="action-row"><Button href="/contato/" event="quote_requested">Conversar sobre meu projeto</Button><a class="text-link" href="/servicos/">Ver serviços <span aria-hidden="true">↗</span></a></div>
     </div>
     <Blueprint />
   </section>
 
   <div class="studio-wrap assurance" aria-label="Como é o atendimento">
-    <p><span aria-hidden="true">↳</span> Atendimento direto com André Nicolas</p>
+    <p><span aria-hidden="true">↳</span> Investigação e atendimento direto com André Nicolas</p>
     <p><span aria-hidden="true">↳</span> Escopo, prazo e valor antes de começar</p>
-    <p><span aria-hidden="true">↳</span> Validação com você antes da entrega</p>
+    <p><span aria-hidden="true">↳</span> Manutenção e melhorias combinadas para seu projeto</p>
   </div>
 
   <section class="studio-section studio-wrap split-section situations">
-    <div><p class="label">Onde posso ajudar</p><h2>Qual é o desafio hoje?</h2><p>Começo entendendo o problema e o que já funciona. A partir daí, avalio se vale ajustar uma ferramenta, integrar sistemas ou construir algo novo.</p></div>
+    <div><p class="label">Onde posso ajudar</p><h2>Qual é o desafio hoje?</h2><p>Investigo sua rotina, suas ferramentas e o que está impedindo o resultado que você procura. Considero as prioridades e os recursos da empresa para definir com você o que vale resolver primeiro.</p></div>
     <div class="situation-list">
       {situations.map((item) => <article><h3><a href={item.href}>{item.title} <span aria-hidden="true">↗</span></a></h3><p>{item.description}</p></article>)}
     </div>
@@ -46,14 +46,14 @@ const situations = [
   <section class="studio-band">
     <div class="studio-section studio-wrap">
       <div class="section-top"><div><p class="label">Soluções digitais</p><h2>O que você pode contratar.</h2></div><a class="text-link" href="/servicos/">Ver todos os serviços <span aria-hidden="true">↗</span></a></div>
-      <ServiceList services={availableServices.filter((service) => service.featured)} />
+      <ServiceList services={availableServices} />
     </div>
   </section>
 
   <section class="studio-section studio-wrap" id="como-funciona">
     <p class="label">Como funciona</p>
-    <h2>Da primeira conversa à entrega.</h2>
-    <p class="section-intro">A proposta descreve o que você vai receber e como vamos validar a entrega. Se o primeiro passo for um diagnóstico, a proposta define o que será investigado.</p>
+    <h2>Da primeira conversa à evolução do projeto.</h2>
+    <p class="section-intro">Da investigação à entrega, acompanho as decisões e explico o que cada etapa busca resolver. A proposta define o investimento, a validação e o acompanhamento que podemos combinar para manutenção e melhorias.</p>
     <ol class="hiring-list">
       {hiringSteps.map(([title, description], index) => <li><span class="step-number" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span><h3>{title}</h3><p>{description}</p></li>)}
     </ol>
@@ -66,6 +66,10 @@ const situations = [
   </section>}
 
   <section class="studio-wrap studio-section rule-top"><AboutIntro /></section>
+  <section class="studio-wrap studio-section split-section rule-top">
+    <div><p class="label">Experiência</p><h2>Trabalho aplicado em produtos e campanhas.</h2></div>
+    <div><p>Na MSPA, contribuí para interfaces e fluxos de uma plataforma de privacidade e para a estrutura de landing pages adaptáveis a diferentes campanhas.</p><p>Minha atuação incluiu implementação de frontend, decisões de arquitetura e integração com serviços necessários aos produtos.</p><a class="text-link" href="/sobre/">Conheça minha experiência <span aria-hidden="true">↗</span></a></div>
+  </section>
   <section class="studio-wrap studio-section split-section rule-top">
     <div><p class="label">Antes de contratar</p><h2>Perguntas frequentes.</h2></div>
     <FAQ items={generalFAQ} />
