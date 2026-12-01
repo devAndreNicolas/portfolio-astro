@@ -206,7 +206,8 @@ test('botões registram envio com data local, habilitam ações da conversa e pe
   let due;
   let shown;
   const query = async (sql, params) => {
-    if (sql.includes('AS diagnosis_version') || sql.startsWith('SELECT o.stage,g.canonical_name')) return { rows: [lead] };
+    if (sql.includes('AS diagnosis_version') || sql.startsWith('SELECT o.stage,g.canonical_name') ||
+      sql.startsWith('SELECT o.id,o.stage,g.canonical_name')) return { rows: [lead] };
     if (sql.startsWith('SELECT organization_id') || sql.startsWith('SELECT stage,organization_id')) return { rows: [lead] };
     if (sql.startsWith('INSERT INTO inbox_updates')) {
       if (updates.has(params[1])) return { rowCount: 0 };
@@ -258,6 +259,12 @@ test('botões registram envio com data local, habilitam ações da conversa e pe
     options: { get: name => options[name] ? { value: options[name] } : null } });
   assert.equal(interactions.length, 3);
   assert.equal(due, '2026-12-04T12:00:00.000Z');
+  await handle({ ...submit, id: 'reply-event', customId: 'sc:record:all:1:lead:resposta',
+    fields: { getTextInputValue: field => field === 'data' ? '05/12/2026 09:30' : 'Pediu para retomar no sábado.' } });
+  assert.equal(lead.stage, 'nurture');
+  assert.match(shown.components[1].components[0].content, /Resposta registrada · Retorno agendado/);
+  await click('sc:actions:all:1:lead');
+  assert.equal(shown.components[1].components[0].options.find(item => item.value === 'resposta').label, 'Registrar nova resposta');
 });
 
 test('menu abre avaliação e permite analisar uma resposta passando pelo card de tarefas', async () => {

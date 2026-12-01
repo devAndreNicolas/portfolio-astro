@@ -184,7 +184,8 @@ async function leadCards(db, page, run, draftEnabled, heading = '', notice = '',
     }
     buttons.push(button('Ações', ButtonStyle.Secondary, action('actions')));
     const title = escapeMarkdown(lead.canonical_name.replace(/\s+/g, ' '));
-    const description = escapeMarkdown([lead.offer_type, stageLabel[lead.stage], lead.priority_score != null && `Prioridade ${lead.priority_score}/100`].filter(Boolean).join(' · '));
+    const stage = lead.stage === 'nurture' ? 'Resposta registrada · Retorno agendado' : stageLabel[lead.stage];
+    const description = escapeMarkdown([lead.offer_type, stage, lead.priority_score != null && `Prioridade ${lead.priority_score}/100`].filter(Boolean).join(' · '));
     const claim = lead.claim ? `\n${lead.diagnosis_version ? '**Seu diagnóstico**\n' : ''}${escapeMarkdown(lead.claim)}` : '';
     const task = today ? `\n${escapeMarkdown(lead.title)} · ${formatDate(lead.due_at)}` : '';
     return { type: ComponentType.Container, components: [
@@ -322,7 +323,10 @@ async function acceptLeadComponent(pool, interaction, draft, now, interpret) {
       components: [
         label(`**Ações · ${escapeMarkdown(lead.canonical_name)}**\nEscolha o que aconteceu nesta oportunidade.`),
         actionRow([{ type: ComponentType.StringSelect, custom_id: actionId('choose'), placeholder: 'Escolher ação',
-          options: options.map(value => ({ label: leadActions[value].label, value })) }]),
+          options: options.map(value => ({
+            label: value === 'resposta' && lead.stage === 'nurture' ? 'Registrar nova resposta' : leadActions[value].label,
+            value
+          })) }]),
         actionRow([back])
       ] });
     return true;
