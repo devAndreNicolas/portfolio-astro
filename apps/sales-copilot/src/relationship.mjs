@@ -56,7 +56,8 @@ function firstContactIssue(draft) {
   return null;
 }
 
-export async function draftMessage(pool, id, scenario, context, env, invoke) {
+export async function draftMessage(pool, id, scenario, context, env, invoke, { withActions = false } = {}) {
+  const outcome = (text, canRegisterContact) => withActions ? { text, canRegisterContact } : text;
   requireInput(Object.hasOwn(messageScenarios, scenario), 'Escolha uma situação em /mensagem.');
   const note = context ? cleanText(context, 'um contexto breve sem dados pessoais', 420) : null;
   const allowed = scenario === 'inicial' ? "o.stage='ready_for_contact' AND NOT EXISTS (SELECT 1 FROM suppression_list s WHERE s.organization_id=o.organization_id)" : eligible;
@@ -101,7 +102,7 @@ Dados: ${JSON.stringify({ organization: lead.canonical_name, city: lead.city, of
     const request = issue ? `${prompt}\nReescreva a abordagem. ${issue}` : prompt;
     const result = await invoke(request, randomUUID(), env, env.SALES_RELATIONSHIP_AGENT);
     requireInput(typeof result?.optOut === 'boolean', 'O agente não devolveu uma sugestão válida. Tente novamente.');
-    if (result.optOut) return `Possível pedido de não contato. Confira o contexto e registre com /parar ${id}.`;
+    if (result.optOut) return outcome(`Possível pedido de não contato. Confira o contexto e registre com /parar ${id}.`, false);
     draft = checkedWhatsappDraft(result.draft);
     issue = initial ? firstContactIssue(draft) : null;
     if (!issue) break;
@@ -114,7 +115,8 @@ Dados: ${JSON.stringify({ organization: lead.canonical_name, city: lead.city, of
   const blocks = draft.split(/\r?\n[ \t]*\r?\n(?:[ \t]*\r?\n)*/);
   requireInput(blocks.length <= 3, 'A sugestão ficou longa para WhatsApp. Gere a mensagem novamente.');
   const text = blocks.length === 1 ? draft : blocks.map((block, index) => `**Mensagem ${index + 1}**\n${block.trim()}`).join('\n\n');
-  return `**${messageScenarios[scenario][0]} · WhatsApp**\n${text}\n\nConfira o texto antes de copiar. Depois de enviar, use /contato para registrar e agendar o próximo retorno.`;
+  const next = withActions ? 'clique em **Registrar contato**' : 'use /contato';
+  return outcome(`**${messageScenarios[scenario][0]} · WhatsApp**\n${text}\n\nConfira o texto antes de copiar. Depois de enviar, ${next} para agendar o próximo retorno.`, true);
 }
 
 export async function queueInterpretation(db, id, text, destination = 'owner_telegram') {

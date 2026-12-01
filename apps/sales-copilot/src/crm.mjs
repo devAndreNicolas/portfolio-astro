@@ -5,6 +5,15 @@ import { businessUrl, cleanText, formatDate, InputError, instant, requireInput }
 const terminal = ['won', 'lost', 'discarded', 'opted_out'];
 export const salesStages = ['contacted', 'talking', 'nurture', 'proposal', 'negotiation', 'no_response', 'discovery'];
 const active = "o.stage NOT IN ('won','lost','discarded','opted_out')";
+const cardEvidenceColumns = `e.id AS evidence_id,COALESCE(d.content_json->'manualDiagnosis'->>'observation',e.claim) AS claim,
+  CASE WHEN d.content_json ? 'manualDiagnosis' THEN d.content_json->'manualDiagnosis'->>'sourceUrl'
+    ELSE e.source_url END AS source_url,
+  CASE WHEN d.content_json ? 'manualDiagnosis' THEN d.version END AS diagnosis_version`;
+const cardEvidenceJoins = `LEFT JOIN LATERAL (SELECT version,content_json FROM dossiers WHERE opportunity_id=o.id
+  ORDER BY version DESC LIMIT 1) d ON TRUE
+  LEFT JOIN LATERAL (SELECT id,claim,source_url FROM evidence
+    WHERE opportunity_id=o.id AND observation_status IN ('hypothesis','unknown')
+    ORDER BY observed_at DESC,id LIMIT 1) e ON o.stage='needs_review'`;
 export const stageLabel = {
   discovered: 'Descoberto', researching: 'Em pesquisa', needs_review: 'Confira a fonte',
   qualified: 'Qualificado', ready_for_contact: 'Pronto para abordar', contacted: 'Contato enviado',
@@ -14,6 +23,7 @@ export const stageLabel = {
 };
 const money = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
 const help = [
+  '/menu — abrir os atalhos do Copilot no Discord',
   '/guia — como sair da prospecção até o próximo contato',
   '/prospectar — buscar negócios novos em Maceió',
   '/avaliar negócio [link] — pesquisar um negócio que você indicar',
@@ -37,21 +47,23 @@ const help = [
 
 const guide = [
   '**Comece por aqui**',
+  'Use `/menu` no Discord para acessar os atalhos de prospecção, avaliação, fila, tarefas e resumo.',
   '1. Use `/prospectar` para buscar negócios novos ou `/leads` para abrir a fila. Use **Anterior** e **Próxima** para navegar.',
   'Se você já tem um negócio em mente, use `/avaliar` com o nome e, se tiver, o site ou perfil público.',
   '2. Confira a evidência no card. Use **Fonte** para abrir a página, **Aprovar** para avançar ou **Rejeitar** para tirar da fila.',
   '3. Clique em **Mensagem** no card aprovado. Revise o texto do agente, copie e envie pelo WhatsApp Business.',
-  '4. Depois de enviar, use `/contato` com um resumo e a próxima data. `/hoje` mostra o que precisa de atenção.',
+  '4. Depois de enviar, clique em **Registrar contato** no card ou abaixo da mensagem. Informe um resumo e a próxima data. `/hoje` mostra o que precisa de atenção.',
   '**Quando a conversa avançar**',
   'Use **Mensagem** no card para escolher a situação e informar o contexto da conversa. Use `/interpretar` quando quiser ajuda para entender uma resposta e decidir o próximo passo.',
   'Use **Corrigir diagnóstico** quando sua avaliação mudar. A correção fica no dossiê e orienta as próximas mensagens.',
-  'Registre a conversa com `/resposta`, mude o lembrete com `/followup` ou registre a proposta com `/proposta`. Use `/parar` se a pessoa pedir para encerrar o contato.',
-  'Para datas, use o formato `2026-12-05T09:00-03:00`. Veja a lista de comandos em `/ajuda`.'
+  'Abra **Ações** no card para analisar ou registrar uma resposta, registrar proposta, reagendar o retorno, marcar como ganho ou perdido e registrar um pedido de não contato.',
+  'Digite datas nos formulários como `05/12/2026 09:00`, no horário de Maceió. Veja os comandos em `/ajuda`.'
 ].join('\n');
 
 export async function dueActions(db, now) {
-  return (await db.query(`SELECT t.id,t.title,t.due_at,t.opportunity_id,g.canonical_name
+  return (await db.query(`SELECT t.id,t.title,t.due_at,t.opportunity_id,g.canonical_name,o.stage,o.offer_type,${cardEvidenceColumns}
     FROM tasks t JOIN opportunities o ON o.id=t.opportunity_id JOIN organizations g ON g.id=o.organization_id
+    ${cardEvidenceJoins}
     WHERE t.status='pending' AND ${active} AND t.due_at <= $1
     ORDER BY t.due_at,t.id LIMIT 100`, [new Date(+now + 86_400_000)])).rows;
 }
@@ -275,16 +287,9 @@ export async function reviewLead(db, id, action, evidenceKey, now, eventId) {
 
 export async function leadPage(db, page, { size = 15, run = null } = {}) {
   requireInput(Number.isSafeInteger(page) && page >= 1 && page <= 1000, 'Informe uma página de 1 a 1000.');
-  const { rows } = await db.query(`SELECT o.id,o.stage,g.canonical_name,o.offer_type,o.priority_score,
-      e.id AS evidence_id,COALESCE(d.content_json->'manualDiagnosis'->>'observation',e.claim) AS claim,
-      CASE WHEN d.content_json ? 'manualDiagnosis' THEN d.content_json->'manualDiagnosis'->>'sourceUrl'
-        ELSE e.source_url END AS source_url,
-      CASE WHEN d.content_json ? 'manualDiagnosis' THEN d.version END AS diagnosis_version
+  const { rows } = await db.query(`SELECT o.id,o.stage,g.canonical_name,o.offer_type,o.priority_score,${cardEvidenceColumns}
     FROM opportunities o JOIN organizations g ON g.id=o.organization_id
-    LEFT JOIN LATERAL (SELECT version,content_json FROM dossiers WHERE opportunity_id=o.id ORDER BY version DESC LIMIT 1) d ON TRUE
-    LEFT JOIN LATERAL (SELECT id,claim,source_url FROM evidence
-      WHERE opportunity_id=o.id AND observation_status IN ('hypothesis','unknown')
-      ORDER BY observed_at DESC,id LIMIT 1) e ON o.stage='needs_review'
+    ${cardEvidenceJoins}
     WHERE ${active} ${run ? 'AND EXISTS (SELECT 1 FROM dossiers d WHERE d.opportunity_id=o.id AND d.generated_by_run_id=$3)' : ''}
     ORDER BY o.priority_score DESC NULLS LAST,o.next_action_at NULLS LAST,o.id LIMIT $1 OFFSET $2`,
   [size + 1, (page - 1) * size, ...(run ? [run] : [])]);

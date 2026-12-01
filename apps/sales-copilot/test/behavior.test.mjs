@@ -136,7 +136,7 @@ test('cards do Discord aprovam a evidência exibida, geram mensagem e rejeitam n
   const pool = { query, connect: async () => ({ query, release() {} }) };
   let shown;
   let drafted;
-  const draft = async (...args) => { drafted = args; return 'Texto para revisar'; };
+  const draft = async (...args) => { drafted = args; return { text: 'Texto para revisar', canRegisterContact: true }; };
   const click = customId => discordInteraction(settings, {
     customId, id: 'click-id', isChatInputCommand: () => false, isButton: () => true,
     deferUpdate: async () => {}, deferReply: async () => {}, editReply: async payload => { shown = payload; }
@@ -160,6 +160,7 @@ test('cards do Discord aprovam a evidência exibida, geram mensagem e rejeitam n
   await run(click(message));
   assert.deepEqual(drafted, ['lead-a', 'inicial', null]);
   assert.equal(shown.content, 'Texto para revisar');
+  assert.equal(shown.components[0].components[0].custom_id, 'sc:sentmsg:all:1:lead-a');
   await run(click(reject));
   assert.equal(leads[1].stage, 'discarded');
   assert.equal(buttons().some(button => button.custom_id?.includes('lead-b')), false);
@@ -195,6 +196,102 @@ test('/prospectar pagina a própria rodada e o botão Mensagem abre a situação
   await handle({ customId: shown.custom_id, isChatInputCommand: () => false, isModalSubmit: () => true,
     fields: { getTextInputValue: () => 'Perguntou o preço' } });
   assert.deepEqual(drafted, [leadId, 'preco', 'Perguntou o preço']);
+});
+
+test('botões registram envio com data local, habilitam ações da conversa e pedem confirmação de bloqueio', async () => {
+  const settings = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+  const lead = { id: 'lead', stage: 'ready_for_contact', organization_id: 'org', canonical_name: 'Ateliê', offer_type: 'Site' };
+  const updates = new Set();
+  const interactions = [];
+  let due;
+  let shown;
+  const query = async (sql, params) => {
+    if (sql.includes('AS diagnosis_version') || sql.startsWith('SELECT o.stage,g.canonical_name')) return { rows: [lead] };
+    if (sql.startsWith('SELECT organization_id') || sql.startsWith('SELECT stage,organization_id')) return { rows: [lead] };
+    if (sql.startsWith('INSERT INTO inbox_updates')) {
+      if (updates.has(params[1])) return { rowCount: 0 };
+      updates.add(params[1]);
+      return { rowCount: 1 };
+    }
+    if (sql.startsWith('INSERT INTO interactions')) interactions.push(params);
+    if (sql.startsWith('INSERT INTO tasks')) due = params[4];
+    if (sql.startsWith('UPDATE opportunities SET stage=$2')) lead.stage = params[1];
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  const save = async payload => { shown = payload; };
+  const handle = overrides => acceptDiscordCommand(pool, discordInteraction(settings, {
+    deferReply: async () => {}, deferUpdate: async () => {}, editReply: save, showModal: save, update: save, ...overrides
+  }), settings, null, new Date('2026-12-01T12:00:00Z'));
+  const click = customId => handle({ customId, isChatInputCommand: () => false, isButton: () => true });
+  await handle({ commandName: 'leads', options: { get: () => null } });
+  const sent = shown.components[1].components[1].components.find(item => item.label === 'Registrar contato');
+  await click(sent.custom_id);
+  assert.equal(shown.components[0].component.placeholder, 'DD/MM/AAAA HH:mm');
+  const submit = { customId: shown.custom_id, id: 'sent-event', applicationId: 'app', isChatInputCommand: () => false,
+    isModalSubmit: () => true, fields: { getTextInputValue: field => field === 'data' ? '05/12/2026 09:30' : 'Enviei a apresentação.' } };
+  await handle(submit);
+  assert.equal(lead.stage, 'contacted');
+  assert.equal(due, '2026-12-05T12:30:00.000Z');
+  await handle(submit);
+  assert.equal(interactions.length, 1);
+  await click('sc:actions:all:1:lead');
+  const actions = shown.components[1].components[0];
+  assert.deepEqual(actions.options.map(item => item.value), ['contato', 'resposta', 'proposta', 'ganho', 'perdido', 'followup', 'descartar', 'parar']);
+  await handle({ customId: actions.custom_id, isChatInputCommand: () => false, isStringSelectMenu: () => true, values: ['parar'] });
+  assert.match(shown.components[0].content, /Confirmar pedido/);
+  assert.equal(shown.components[1].components[0].label, 'Confirmar bloqueio');
+  assert.equal(lead.stage, 'contacted');
+  assert.equal(updates.size, 1);
+  await click('sc:sentmsg:all:1:lead');
+  assert.equal(shown.custom_id, 'sc:recordmsg:all:1:lead:contato');
+  await handle({ ...submit, id: 'sent-from-draft', customId: shown.custom_id,
+    deferReply: async ({ flags }) => assert.equal(flags, 64),
+    deferUpdate: async () => assert.fail('O rascunho deve permanecer visível') });
+  assert.equal(interactions.length, 2);
+  assert.match(shown.components[0].content, /Atualizado/);
+});
+
+test('menu abre avaliação e permite analisar uma resposta passando pelo card de tarefas', async () => {
+  const settings = { guild: '100000000000000001', channel: '100000000000000002', owner: '100000000000000003' };
+  const task = { opportunity_id: 'lead', canonical_name: 'Ateliê', stage: 'contacted', offer_type: 'Site',
+    title: 'Retomar conversa', due_at: '2026-12-05T12:00:00Z' };
+  const query = async sql => {
+    if (sql.includes('FROM tasks t')) return { rows: [task, task] };
+    if (sql.startsWith('SELECT o.stage,g.canonical_name')) return { rows: [task] };
+    if (sql.includes('INSERT INTO inbox_updates')) return { rowCount: 1 };
+    return { rows: [] };
+  };
+  const pool = { query, connect: async () => ({ query, release() {} }) };
+  let shown;
+  let target;
+  let analysis;
+  const save = async payload => { shown = payload; };
+  const fixed = new Date('2026-12-05T12:00:00Z');
+  const handle = overrides => acceptDiscordCommand(pool, discordInteraction(settings, {
+    deferReply: async () => {}, deferUpdate: async () => {}, editReply: save, showModal: save, ...overrides
+  }), settings, async (_db, ...args) => { analysis = args; return 'Resumo em análise.'; }, fixed,
+  async input => { target = input; return 'Avaliação concluída.'; });
+  const click = customId => handle({ customId, isChatInputCommand: () => false, isButton: () => true });
+  await handle({ commandName: 'menu' });
+  assert.deepEqual(shown.components[1].components.map(item => item.label),
+    ['Prospectar', 'Avaliar negócio', 'Fila de leads', 'Tarefas de hoje', 'Resumo']);
+  await click('sc:home:evaluate');
+  assert.equal(shown.components.length, 2);
+  await handle({ customId: shown.custom_id, isChatInputCommand: () => false, isModalSubmit: () => true,
+    fields: { getTextInputValue: key => key === 'negocio' ? 'Ateliê' : 'https://example.com/' } });
+  assert.deepEqual(target, { name: 'Ateliê', url: 'https://example.com/' });
+  await click('sc:home:today');
+  assert.equal(shown.components.filter(item => item.type === 17).length, 1);
+  await click('sc:actions:today:1:lead');
+  const menu = shown.components[1].components[0];
+  assert.ok(menu.options.some(item => item.value === 'interpretar'));
+  await handle({ customId: menu.custom_id, isChatInputCommand: () => false, isStringSelectMenu: () => true,
+    values: ['interpretar'] });
+  await handle({ customId: shown.custom_id, isChatInputCommand: () => false, isModalSubmit: () => true,
+    fields: { getTextInputValue: () => 'Pediu retorno em janeiro.' } });
+  assert.deepEqual(analysis, ['lead', 'Pediu retorno em janeiro.', 'owner_discord']);
+  assert.match(shown.components[0].content, /Resumo em análise/);
 });
 
 test('gerador usa fato aprovado, valida a saída e trata pedido de não contato', async () => {
@@ -237,6 +334,8 @@ test('gerador usa fato aprovado, valida a saída e trata pedido de não contato'
   });
   assert.match(await draftMessage(pool, 'lead', 'recusa', 'Pediu que não entre em contato', env,
     async () => ({ optOut: true, draft: 'Não deve aparecer.' })), /^Possível pedido.*\/parar lead\.$/);
+  assert.equal((await draftMessage(pool, 'lead', 'recusa', 'Pediu que não entre em contato', env,
+    async () => ({ optOut: true }), { withActions: true })).canRegisterContact, false);
   available = false;
   await assert.rejects(draftMessage(pool, 'lead', 'inicial', null, env, invoke), /situação ou o diagnóstico mudou/);
 });

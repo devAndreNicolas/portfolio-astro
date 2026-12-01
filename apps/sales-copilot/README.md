@@ -4,12 +4,14 @@ CRM de uso individual com terminal, Telegram ou Discord, worker local e Postgres
 
 ## Guia de uso no Discord
 
-Rode `pnpm.cmd --filter @portfolio/sales-copilot crm run` na raiz do projeto. No canal privado, use `/guia` para o passo a passo ou `/ajuda` para a lista de comandos.
+Rode `pnpm.cmd --filter @portfolio/sales-copilot crm run` na raiz do projeto. No canal privado, abra `/menu` para prospectar, avaliar um negócio, ver a fila, consultar as tarefas de hoje e abrir o resumo. O `/guia` traz o passo a passo e um botão para o menu.
 
 1. **Buscar.** Use `/prospectar` para ver os resultados da rodada ou `/leads` para abrir a fila. Use **Anterior** e **Próxima** para navegar.
 2. **Revisar.** Leia a evidência no card. Use **Fonte** para abrir a página original e **Dossiê** para ver o contexto. Clique em **Aprovar** se o fato sustentar a abordagem ou em **Rejeitar** para tirar a oportunidade da fila.
 3. **Abordar.** Clique em **Mensagem** no card aprovado. O agente usa a evidência aprovada para escrever o primeiro contato. Revise, copie e envie pelo WhatsApp Business.
-4. **Acompanhar.** Depois de enviar, preencha `/contato` com a data do próximo passo e um resumo breve. Por exemplo, use `2026-12-05T09:00-03:00` e *Perguntei como organizam os pedidos de orçamento*. Use `/hoje` para ver o que está vencido ou próximo.
+4. **Acompanhar.** Depois de enviar, clique em **Registrar contato** no card ou abaixo da mensagem gerada. Preencha a data do próximo passo e um resumo breve. Por exemplo, use `05/12/2026 09:00` e *Perguntei como organizam os pedidos de orçamento*. A data está no horário de Maceió. Use `/hoje` para ver o que está vencido ou próximo.
+
+O botão **Ações** mostra o que está disponível em cada etapa. Você pode analisar uma resposta com IA, registrar uma resposta ou proposta, remarcar retorno, marcar como ganho ou perdido, descartar com motivo e confirmar um pedido de não contato. Ao salvar, o bot volta à lista e mostra o resultado no próprio Discord. **Tarefas de hoje** abre os cards das próximas ações, e os lembretes do bot têm botões para abrir o dossiê ou as tarefas.
 
 Para avaliar um negócio que você encontrou por conta própria em Maceió, use `/avaliar`. Preencha `negocio` com o nome e, se tiver, `link` com o site ou perfil público. O agente pesquisa somente esse negócio. Quando encontra evidências suficientes, grava um dossiê em revisão, mostra o card no Discord e inclui a oportunidade em `/leads`. Se o negócio já tem uma oportunidade ativa, o bot oferece um botão para abrir o dossiê existente.
 

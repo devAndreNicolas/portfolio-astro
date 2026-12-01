@@ -100,7 +100,7 @@ export async function runWorker(pool, settings, env, signal) {
         return outcome;
       } : null, interpretationEnabled ? async (id, scenario, context) => {
         try {
-          return await draftMessage(pool, id, scenario, context, env, gateway.complete);
+          return await draftMessage(pool, id, scenario, context, env, gateway.complete, { withActions: true });
         } catch (error) {
           throw relationshipModelError(error, env.SALES_RELATIONSHIP_AGENT);
         }
