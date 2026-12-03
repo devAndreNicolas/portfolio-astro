@@ -1,0 +1,55 @@
+---
+interface Props { price: number }
+const { price } = Astro.props;
+const initialProfit = 150;
+const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+---
+<div class="calculator" data-offer-calculator={price}>
+  <div class="calculator-fields">
+    <label for="offer-sale">Valor médio de uma venda (R$)</label>
+    <input id="offer-sale" type="number" inputmode="decimal" value="250" min="0.01" max="10000000" step="0.01" required />
+    <label for="offer-margin">Margem estimada depois dos custos (%)</label>
+    <input id="offer-margin" type="number" inputmode="decimal" value="60" min="0.01" max="100" step="0.01" required />
+    <button class="studio-button outline" type="button" data-calculate data-track="offer_calculator_used">Calcular</button>
+  </div>
+  <div class="calculator-result" aria-live="polite" aria-atomic="true">
+    <p>Investimento de {currency.format(price)}</p>
+    <p><strong data-sales-needed>{Math.ceil(price / initialProfit)} vendas</strong></p>
+    <p data-profit>{currency.format(initialProfit)} de lucro estimado por venda.</p>
+  </div>
+</div>
+
+<script>
+  const calculator = document.querySelector<HTMLElement>("[data-offer-calculator]");
+  const [sale, margin] = calculator?.querySelectorAll<HTMLInputElement>("input") ?? [];
+  const salesNeeded = calculator?.querySelector("[data-sales-needed]");
+  const profit = calculator?.querySelector("[data-profit]");
+  const price = Number(calculator?.dataset.offerCalculator);
+  const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+  const number = new Intl.NumberFormat("pt-BR");
+  if (sale && margin && salesNeeded && profit) {
+    calculator?.querySelector("[data-calculate]")?.addEventListener("click", () => {
+      if (!sale.reportValidity() || !margin.reportValidity()) return;
+      const centsPerSale = Math.round(sale.valueAsNumber * margin.valueAsNumber);
+      if (centsPerSale < 1) {
+        salesNeeded.textContent = "Lucro estimado abaixo de um centavo";
+        profit.textContent = "Revise o valor e a margem para calcular quantas vendas cobririam o investimento.";
+        return;
+      }
+      const count = Math.ceil(price * 100 / centsPerSale);
+      salesNeeded.textContent = count === 1 ? "1 venda" : `${number.format(count)} vendas`;
+      profit.textContent = `${currency.format(centsPerSale / 100)} de lucro estimado por venda.`;
+    });
+  }
+</script>
+
+<style>
+  .calculator { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+  .calculator-fields { display: grid; gap: .5rem; }
+  .calculator-fields label { font-size: .9rem; font-weight: 650; }
+  .calculator-fields input { width: 100%; min-height: 2.75rem; padding: .55rem; border: 1px solid var(--muted); background: var(--white); color: var(--ink); font: inherit; }
+  .calculator-fields button { cursor: pointer; margin-top: .25rem; }
+  .calculator-result { padding: 1rem; align-self: stretch; display: grid; align-content: center; gap: .45rem; background: var(--blue); color: var(--white); }
+  .calculator-result strong { font: 650 clamp(2rem, 4vw, 3.1rem)/1 var(--font-title); letter-spacing: -.055em; }
+  @media (max-width: 500px) { .calculator { grid-template-columns: 1fr; } }
+</style>

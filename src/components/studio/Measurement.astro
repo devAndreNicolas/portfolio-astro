@@ -130,10 +130,10 @@ import { business } from "../../data/business";
 
   document.addEventListener("click", (event) => {
     if (!(event.target instanceof Element)) return;
-    const link = event.target.closest<HTMLAnchorElement>("a[data-track]");
-    if (link?.dataset.track) {
-      const service = link.dataset.service ?? document.body.dataset.pageService;
-      track(link.dataset.track, service ? { service } : {});
+    const control = event.target.closest<HTMLElement>("a[data-track], button[data-track]");
+    if (control?.dataset.track) {
+      const service = control.dataset.service ?? document.body.dataset.pageService;
+      track(control.dataset.track, service ? { service } : {});
     }
   });
 </script>

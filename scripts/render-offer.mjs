@@ -69,8 +69,8 @@ try {
       theme: "blue",
       width: 1200,
       height: 630,
-      headline: `${offer.title}.`,
-      support: "Mostre seus serviços e acompanhe pedidos de orçamento.",
+      headline: offerCreatives[0].headline,
+      support: "Site profissional com painel de orçamentos.",
     },
   ];
   for (const asset of assets) {

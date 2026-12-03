@@ -197,6 +197,14 @@ try {
     assert.equal(await offerContact.getAttribute("target"), "_blank");
     assert.equal(new URL(await offerContact.getAttribute("href")).searchParams.get("text"), offer.whatsappMessage);
     assert.ok((await context.request.get(new URL(offer.socialImage.path, base).href)).ok());
+    assert.equal(await page.locator("header nav").count(), 0, "Oferta sem navegação comercial");
+    await page.getByLabel("Tipo de serviço").selectOption("Fotografia de eventos");
+    await page.getByRole("button", { name: "Simular pedido" }).click();
+    assert.equal(await page.locator("[data-demo-title]").textContent(), "Fotografia de eventos");
+    await page.getByLabel("Valor médio de uma venda (R$)").fill("100");
+    await page.getByLabel("Margem estimada depois dos custos (%)").fill("20");
+    await page.getByRole("button", { name: "Calcular" }).click();
+    assert.equal(await page.locator("[data-sales-needed]").textContent(), `${Math.ceil(offer.price / 20)} vendas`);
 
     await navigate("/criativos/");
     for (const creative of offerCreatives) {

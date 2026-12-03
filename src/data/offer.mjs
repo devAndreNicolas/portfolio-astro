@@ -16,7 +16,7 @@ export function offerAvailability(confirmed = confirmedSlots) {
     : remaining > 1 ? `Restam ${remaining} vagas nesse valor`
       : active ? "Última vaga nesse valor" : `Vagas de R$ ${promotionPrice} preenchidas`;
   const whatsappMessage = active
-    ? `Oi, André! Vi a oferta de R$ ${price} para o site com painel de orçamentos. Ainda tem vaga? Quero entender como funcionaria para minha empresa.`
+    ? `Oi, André! Vi a oferta de R$ ${price} para o site com painel de orçamentos. Ainda tem vaga? Quero entender como posso divulgar meu trabalho e receber pedidos pelo site.`
     : `Oi, André! Vi o pacote de R$ ${price} para o site com painel de orçamentos. Quero entender como funcionaria para minha empresa.`;
 
   return { active, remaining, price, availability, whatsappMessage };
@@ -33,7 +33,7 @@ export const offer = {
   ...offerAvailability(),
   socialImage: {
     path: "/assets/oferta/compartilhamento.png",
-    alt: "André Nicolas. Site profissional com painel de orçamentos.",
+    alt: "André Nicolas. Seu próximo cliente precisa conhecer seu trabalho. Site profissional com painel de orçamentos.",
   },
 };
 
@@ -46,10 +46,10 @@ export const offerCreatives = [
     theme: "blue",
     width: 1080,
     height: 1350,
-    headline: "Site profissional com painel de orçamentos.",
-    support: "Mostre seus serviços, receba pedidos e veja quais ainda estão sem resposta.",
-    caption: `Coloque os serviços da sua empresa em um site e receba pedidos de orçamento organizados em um painel. Você vê quem entrou em contato e quais pedidos ainda precisam de resposta.\n\n${terms}\n\nToque em Saiba mais para entender como funciona.`,
-    alt: `Oferta direta de site com painel de orçamentos. ${terms}`,
+    headline: "Seu próximo cliente precisa conhecer seu trabalho.",
+    support: "Site profissional para mostrar seus serviços e receber pedidos de orçamento.",
+    caption: `Quando alguém encontra sua empresa, consegue ver o que você oferece e pedir um orçamento? Eu monto um site com seus serviços, fotos e um painel para você acompanhar os pedidos. Você pode usar o link nas redes sociais, nas indicações e nos anúncios.\n\n${terms}\n\nToque em Saiba mais e experimente como um pedido aparece no painel.`,
+    alt: `Seu próximo cliente precisa conhecer seu trabalho. Site profissional para receber pedidos de orçamento. ${terms}`,
   },
   {
     id: "feed-indicacao",
@@ -58,8 +58,8 @@ export const offerCreatives = [
     width: 1080,
     height: 1350,
     headline: "Quando alguém indica sua empresa, que link você manda?",
-    support: "Mostre seu trabalho em um site e acompanhe os pedidos de orçamento no painel.",
-    caption: `Quando alguém indica sua empresa, que link você manda?\n\nEu monto um site com seus serviços e fotos. A pessoa pode pedir orçamento, e você acompanha no painel o que ela precisa e se o pedido já foi respondido.\n\n${terms}\n\nToque em Saiba mais para ver o caminho de um pedido.`,
+    support: "Mostre seus serviços em um link que já recebe pedidos de orçamento.",
+    caption: `Quando alguém indica sua empresa, que link você manda?\n\nCom um site próprio, a pessoa pode ver o que você faz, conhecer exemplos do seu trabalho e pedir orçamento. O pedido fica no painel, com o contato e o que ela precisa, para você dar retorno pelo WhatsApp.\n\n${terms}\n\nToque em Saiba mais e veja o caminho de um pedido.`,
     alt: `Quando alguém indica sua empresa, que link você manda? Site com painel de orçamentos. ${terms}`,
   },
   {
@@ -68,9 +68,9 @@ export const offerCreatives = [
     theme: "ink",
     width: 1080,
     height: 1920,
-    headline: "Seu site com painel de orçamentos.",
-    support: "Da primeira visita ao pedido de orçamento registrado.",
-    caption: `Seu site com painel de orçamentos. ${terms} Veja o que está incluído.`,
-    alt: `Anúncio vertical de site com painel de orçamentos. ${terms}`,
+    headline: "Dê a quem viu seu trabalho um jeito de pedir orçamento.",
+    support: "Site para divulgar seus serviços. Painel para acompanhar pedidos.",
+    caption: `Divulgue seus serviços e dê a quem se interessar um jeito de pedir orçamento. ${terms} Veja o que está incluído.`,
+    alt: `Dê a quem viu seu trabalho um jeito de pedir orçamento. Site e painel. ${terms}`,
   },
 ].map((creative) => ({ ...creative, image: `/assets/oferta/${creative.id}.png` }));

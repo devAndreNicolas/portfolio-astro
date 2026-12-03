@@ -1,0 +1,69 @@
+---
+const examples = [
+  { service: "Móveis sob medida", request: "Quero um orçamento para os armários da cozinha." },
+  { service: "Fotografia de eventos", request: "Quero cotar a cobertura fotográfica de um aniversário." },
+  { service: "Produtos personalizados", request: "Preciso de 40 brindes personalizados para um evento." },
+];
+---
+<div class="demo" data-offer-demo>
+  <p class="label">Simulação com dados fictícios</p>
+  <div class="demo-grid">
+    <div>
+      <h3>O cliente pede orçamento</h3>
+      <label for="offer-demo-service">Tipo de serviço</label>
+      <select id="offer-demo-service">
+        {examples.map(({ service, request }) => <option data-request={request}>{service}</option>)}
+      </select>
+      <p class="demo-request" data-demo-request>{examples[0].request}</p>
+      <button class="studio-button primary" type="button" data-demo-submit data-track="offer_demo_tried">Simular pedido</button>
+    </div>
+    <div class="demo-panel">
+      <h3>Você acompanha no painel</h3>
+      <p data-demo-empty>O pedido simulado vai aparecer aqui.</p>
+      <div data-demo-result hidden>
+        <p class="label">Novo</p>
+        <strong data-demo-title></strong>
+        <p data-demo-description></p>
+      </div>
+      <span class="demo-notification" role="status"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+  const demo = document.querySelector<HTMLElement>("[data-offer-demo]");
+  const service = demo?.querySelector<HTMLSelectElement>("select");
+  const request = demo?.querySelector("[data-demo-request]");
+  const empty = demo?.querySelector<HTMLElement>("[data-demo-empty]");
+  const result = demo?.querySelector<HTMLElement>("[data-demo-result]");
+  const title = demo?.querySelector("[data-demo-title]");
+  const description = demo?.querySelector("[data-demo-description]");
+  const notification = demo?.querySelector("[role='status']");
+  if (service && request && empty && result && title && description && notification) {
+    service.addEventListener("change", () => {
+      request.textContent = service.selectedOptions[0].dataset.request ?? "";
+    });
+    demo?.querySelector("[data-demo-submit]")?.addEventListener("click", () => {
+      title.textContent = service.value;
+      description.textContent = request.textContent;
+      result.hidden = false;
+      empty.hidden = true;
+      notification.textContent = `Pedido de ${service.value.toLowerCase()} exibido no painel.`;
+    });
+  }
+</script>
+
+<style>
+  .demo { padding: clamp(1rem, 3vw, 1.7rem); border: 1px solid var(--rule); background: var(--paper); }
+  .demo > p { margin-bottom: 1rem; }
+  .demo-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .8rem; }
+  .demo-grid > div { padding: .9rem; border: 1px solid var(--rule); min-width: 0; }
+  .demo-grid h3 { font-size: 1.2rem; margin-bottom: .7rem; }
+  .demo-grid label { display: block; font-size: .85rem; font-weight: 650; }
+  .demo-grid select { width: 100%; min-height: 2.75rem; padding: .25rem; color: var(--ink); background: var(--white); border: 1px solid var(--muted); }
+  .demo-grid .demo-panel { border-color: var(--blue); }
+  .demo-request { margin-block: .75rem; font-size: .9rem; }
+  .demo-grid button { cursor: pointer; }
+  .demo-notification { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  @media (max-width: 500px) { .demo-grid { grid-template-columns: 1fr; } }
+</style>
