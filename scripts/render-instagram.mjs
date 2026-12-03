@@ -24,14 +24,31 @@ function safe(text) {
 
 const illustratedFrames = {
   "destaque-na-pratica-3": ["Contato no rodapé", "Contato na abertura"],
-  "post-05-2": ["Formulário", "Registro", "Assunto"],
-  "post-05-4": ["Assunto em branco", "Revisão"],
-  "post-07-2": ["Texto longo", "Contato no rodapé"],
-  "post-07-3": ["Oferta", "Para quem", "Contato"],
+  "post-05-1": ["Pedido enviado", "Aguardando resposta"],
+  "post-05-2": ["E-mail", "Cópia manual", "Aviso manual"],
+  "post-05-3": ["Formulário", "Lista de atendimento", "Aviso automático"],
+  "post-05-4": ["Contato ausente", "Revisão pela equipe"],
   "post-08-4": ["Envio pendente", "Retomada", "Registro entregue"],
   "post-09-4": ["Primeiras informações", "Atendimento humano"],
   "post-10-3": ["Pedido", "Aprovação", "Aviso"],
   "post-11-4": ["Recebido", "Em análise", "Aprovado"],
+};
+
+const visualExamples = {
+  "post-05-5": `<div class="sample-grid">
+    <div><strong>Mensagem fictícia</strong><p>“Preciso de um site para minha clínica, com os serviços e um jeito de pedir agendamento.”</p></div>
+    <div><strong>Resumo sugerido pela IA</strong><p><b>Assunto:</b> site para clínica.<br><b>Pedido:</b> apresentar serviços e receber solicitações de agendamento.</p></div>
+  </div>`,
+  "post-07-3": `<div class="phone-grid">
+    <figure><figcaption>Antes</figcaption><div class="phone"><div class="phone-bar">Clima Local</div>
+      <strong>Bem-vindo!</strong><p>Somos uma empresa que atende residências e comércios. Conheça nossa história e veja como trabalhamos.</p>
+      <div class="phone-footer">Sobre · Serviços · Contato</div>
+    </div></figure>
+    <figure><figcaption>Depois</figcaption><div class="phone"><div class="phone-bar">Clima Local</div>
+      <strong>Manutenção de ar-condicionado em Maceió</strong><p>Para casas, apartamentos e comércios.</p>
+      <span class="phone-button">Pedir orçamento</span>
+    </div></figure>
+  </div>`,
 };
 
 const highlightSymbols = {
@@ -42,7 +59,7 @@ const highlightSymbols = {
   "destaque-contato": "@",
 };
 
-function artwork({ title, body, topic, number, total, height, theme, coverSymbol, diagram }) {
+function artwork({ title, body, topic, number, total, height, theme, coverSymbol, diagram, example }) {
   const progress = total > 1
     ? `<div class="rail" aria-hidden="true">${Array.from({ length: total }, (_, index) => {
       const step = index + 1;
@@ -89,13 +106,30 @@ main.cover h1 { margin-top: 38px; font-size: 78px; }
 .diagram span { display: grid; place-items: center; flex: 1; text-align: center; min-height: 104px; padding: 18px; border: 2px solid var(--rule); font: 400 24px/1.25 Mono, monospace; }
 .diagram span:last-child { color: var(--accent); border-color: var(--accent); }
 .diagram b { align-self: center; color: var(--accent); font: 600 33px/1 Display, sans-serif; }
+.art.example h1 { font-size: 86px; }
+.art.example > p { font-size: 36px; margin-top: 24px; }
+.sample-grid, .phone-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; margin-top: 34px; }
+.sample-grid > div { border: 2px solid var(--rule); padding: 26px; }
+.sample-grid > div:last-child { border-color: var(--accent); }
+.sample-grid strong, .phone-grid figcaption { color: var(--accent); font: 400 23px/1.25 Mono, monospace; }
+.sample-grid p { margin-top: 16px; font-size: 28px; }
+.phone-grid { max-width: 840px; }
+.phone-grid figure { margin: 0; }
+.phone-grid figcaption { margin-bottom: 10px; }
+.phone { min-height: 385px; height: calc(100% - 39px); display: flex; flex-direction: column; padding: 17px 22px; border: 6px solid var(--ink); border-radius: 26px; background: #fff; color: var(--ink); }
+.phone-bar { border-bottom: 1px solid #d3d3d3; padding-bottom: 11px; margin-bottom: 27px; font: 600 22px/1.2 Display, sans-serif; }
+.phone strong { font: 650 31px/1.08 Display, sans-serif; }
+.phone p { margin: 14px 0 24px; font-size: 21px; }
+.phone-footer { margin-top: auto; padding-top: 12px; border-top: 1px solid #d3d3d3; font: 400 16px/1.2 Mono, monospace; }
+.phone-button { align-self: start; padding: 10px 14px; background: var(--blue); color: #fff; font: 550 20px/1.2 Body, sans-serif; }
 </style><main class="${theme}${height === 1920 ? " story" : ""}${coverSymbol ? " cover" : ""}">
 <header><div class="brand"><img src="data:image/png;base64,${mark}" alt=""><span>André Nicolas</span></div><div class="topic">${height === 1920 ? "Destaques" : "Software e negócios"}</div></header>
-<div class="art">${coverSymbol
+<div class="art${example ? " example" : ""}">${coverSymbol
   ? `<div class="stamp">${safe(coverSymbol)}</div>`
   : progress}
 <h1>${safe(title)}</h1>${body ? `<p>${safe(body)}</p>` : ""}
-${diagram ? `<div class="diagram">${diagram.map((step) => `<span>${safe(step)}</span>`).join("<b>→</b>")}</div>` : ""}</div>
+${diagram ? `<div class="diagram">${diagram.map((step) => `<span>${safe(step)}</span>`).join("<b>→</b>")}</div>` : ""}
+${example ?? ""}</div>
 <footer><span>${safe(topic)}</span><span>${total > 1 ? `${number} / ${total}` : "Maceió, AL"}</span></footer>
 </main></html>`;
 }
@@ -108,6 +142,7 @@ try {
     const slides = cover ? [{ title: entry.title, body: "" }] : entry.slides;
     for (const [index, slide] of slides.entries()) {
       const number = index + 1;
+      const frameKey = cover ? undefined : `${entry.id}-${number}`;
       const filename = `public${instagramAsset(entry.id, cover ? "capa" : number)}`;
       await mkdir(dirname(filename), { recursive: true });
       await page.setViewportSize({ width: 1080, height });
@@ -115,7 +150,8 @@ try {
         ...slide, topic: height === 1920 ? entry.title : "Serviços de tecnologia",
         number, total: slides.length, height, theme: index === 0 || number === slides.length ? theme : "paper",
         coverSymbol: cover ? highlightSymbols[entry.id] ?? "+" : undefined,
-        diagram: cover ? undefined : illustratedFrames[`${entry.id}-${number}`],
+        diagram: frameKey && illustratedFrames[frameKey],
+        example: frameKey && visualExamples[frameKey],
       }));
       await page.evaluate(() => document.fonts.ready);
       const fits = await page.evaluate(() => {

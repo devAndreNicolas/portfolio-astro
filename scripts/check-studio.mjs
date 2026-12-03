@@ -159,7 +159,7 @@ try {
     const instagramAssets = await page.locator("main a[download]").evaluateAll((anchors) =>
       [...new Set(anchors.map((anchor) => anchor.getAttribute("href")))]
     );
-    assert.equal(instagramAssets.length, 77);
+    assert.equal(instagramAssets.length, 87);
     for (const asset of instagramAssets) {
       const response = await context.request.get(new URL(asset, base).href);
       assert.ok(response.ok() && response.headers()["content-type"]?.includes("image/png"), asset);

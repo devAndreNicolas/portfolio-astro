@@ -15,6 +15,9 @@ A página inicial apresenta a contratação direta de André Nicolas para resolv
 - O contato aceita uma demanda sem serviço definido. Cada serviço preenche uma mensagem editável e o e-mail recebe um assunto correspondente. Os links de WhatsApp abrem em outra aba para preservar a página de orçamento. A proposta esclarece o escopo da investigação, da implementação ou de ambas.
 - A página pública `/marca/` oferece o ícone oficial em PNG quadrado, PNG com transparência e SVG. Os PNGs são exportados do vetor do favicon e ficam em `/assets/marca/`.
 - A rota `/instagram/` reúne os Destaques e as quatro semanas editoriais com prévias, PNGs para baixar e legendas copiáveis. A Apresentação é um carrossel fixado de quatro telas. Nas sequências, a barra tem um segmento por tela e destaca o avanço e a posição atual. O editorial em Markdown é a fonte dos textos. A rota fica fora da navegação comercial e do sitemap e usa `noindex`.
+- O editorial registra as legendas revisadas pelo André como referência de voz. A demonstração de automação da segunda semana apresenta um cenário fictício de encaminhamento de pedidos de orçamento.
+- Carrosséis de serviço, demonstração ou caso incluem uma tela “Indo além com IA” que mostra uma aplicação adicional e o que cabe à equipe conferir.
+- As demonstrações de orçamento e página comercial mostram os exemplos nas próprias artes. São uma mensagem fictícia com resumo sugerido por IA e dois esboços da mesma oferta no celular.
 
 ## Direção visual
 
