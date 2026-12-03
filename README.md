@@ -13,7 +13,7 @@ Use Node.js 22.12 ou superior e pnpm 11. Para desenvolvimento local, copie `.env
 
 | Configuração | Finalidade |
 | --- | --- |
-| `SITE_URL` | Domínio das canônicas, Open Graph, robots e sitemap. A configuração padrão usa o endereço Vercel anterior. |
+| `SITE_URL` | Domínio das canônicas, Open Graph, sitemap e links da campanha. O padrão é `https://andrenicolas.vercel.app`. |
 | `PUBLIC_WHATSAPP_NUMBER` | Substituição opcional do WhatsApp comercial definido em `src/data/business.ts`. Use DDI e DDD, só dígitos. |
 | `PUBLIC_INSTAGRAM_URL` | URL HTTPS do perfil profissional público. |
 | `PUBLIC_GA4_ID` | ID do fluxo GA4. Sem valor, a medição fica desativada. |

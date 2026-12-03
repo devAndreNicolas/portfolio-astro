@@ -4,7 +4,7 @@ import sitemap from '@astrojs/sitemap';
 import { existsSync } from 'node:fs';
 
 if (existsSync('.env')) process.loadEnvFile('.env');
-const site = process.env.SITE_URL?.trim() || 'https://portfolio-andrenicolas.vercel.app';
+const site = process.env.SITE_URL?.trim() || 'https://andrenicolas.vercel.app';
 const commercialPages = new Set(['/', '/servicos', '/sobre', '/contato']);
 
 export default defineConfig({
