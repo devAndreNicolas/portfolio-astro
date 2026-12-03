@@ -19,6 +19,13 @@ A página inicial apresenta a contratação direta de André Nicolas para resolv
 - Carrosséis de serviço, demonstração ou caso incluem uma tela “Indo além com IA” que mostra uma aplicação adicional e o que cabe à equipe conferir.
 - As demonstrações de orçamento e página comercial mostram os exemplos nas próprias artes. São uma mensagem fictícia com resumo sugerido por IA e dois esboços da mesma oferta no celular.
 
+## Oferta de site com painel
+
+- `/oferta/` é o destino dos anúncios. Mostra a condição de R$ 197 para três vagas, 12 meses de site e painel, domínio à parte, renovação opcional de R$ 99 e preço de R$ 397 após a promoção. Uma vaga é contabilizada após confirmação da entrada. A configuração de vagas controla preço, texto e mensagem do WhatsApp. A demonstração é ilustrativa.
+- `/criativos/` reúne dois anúncios de feed e um vertical, com PNGs, textos e links com UTMs próprios. As imagens registram a condição da campanha e a página sinaliza quando retirá-las de circulação. Executar `pnpm oferta:render` após mudar preço, limite ou texto impresso nas artes.
+- As duas rotas ficam fora da navegação comercial e do sitemap e usam `noindex`. A Vercel aplica `X-Robots-Tag: noindex` aos arquivos da campanha. A oferta usa canônica e imagem de compartilhamento próprias. O CTA reutiliza o WhatsApp comercial e a medição existente.
+- Esta implementação entrega a página anunciada e o material de campanha. Site e painel de cada cliente são entregas do serviço contratado.
+
 ## Direção visual
 
 Papel #F5F4EF, grafite #171717, azul #244BE8 e cinza mineral #DADAD3. Space Grotesk para títulos, Inter para leitura e IBM Plex Mono para legendas. A abertura cruza uma manchete assimétrica com um diagrama de automação, que mostra como solicitação, registro e acompanhamento se relacionam. O catálogo usa linhas editoriais, e a contratação usa uma sequência visível.

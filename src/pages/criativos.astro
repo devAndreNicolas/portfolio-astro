@@ -1,0 +1,90 @@
+---
+import StudioLayout from "../layouts/StudioLayout.astro";
+import { offer, offerCreatives } from "../data/offer.mjs";
+
+const origin = Astro.site ?? Astro.url;
+const creatives = offerCreatives.map((creative) => {
+  const link = new URL(offer.path, origin);
+  link.search = new URLSearchParams({
+    utm_source: "instagram",
+    utm_medium: "paid_social",
+    utm_campaign: "site_com_painel",
+    utm_content: creative.id,
+  }).toString();
+  return { ...creative, link: link.href };
+});
+---
+
+<StudioLayout title="Criativos da oferta | André Nicolas" description="Artes, textos e links para os anúncios do site com painel de orçamentos." noindex>
+  <header class="studio-wrap inner-hero creatives-intro">
+    <h1>Criativos da oferta</h1>
+    <p>Baixe as artes e copie o texto e o link de cada anúncio.</p>
+    <div class="campaign-state">
+      {offer.active
+        ? <strong>{offer.availability} · R$ {offer.price}</strong>
+        : <strong>Oferta de R$ {offer.promotionPrice} encerrada. Retire estes anúncios de circulação.</strong>}
+      <a href={offer.path} class="text-link">Ver página da oferta <span aria-hidden="true">↗</span></a>
+    </div>
+  </header>
+
+  <section class="studio-wrap creative-grid" aria-label="Anúncios da campanha">
+    {creatives.map((creative) => (
+      <article class="creative">
+        <h2>{creative.name}</h2>
+        <img src={creative.image} alt={creative.alt} width={creative.width} height={creative.height} decoding="async" />
+        <a class="studio-button outline" href={creative.image} download>Baixar PNG · {creative.width} × {creative.height}</a>
+        <div class="copy-field">
+          <label for={`caption-${creative.id}`}>Texto do anúncio</label>
+          <textarea id={`caption-${creative.id}`} readonly rows="6">{creative.caption}</textarea>
+          <button type="button" class="text-link" data-copy={`caption-${creative.id}`} hidden>Copiar texto</button>
+        </div>
+        <div class="copy-field">
+          <label for={`link-${creative.id}`}>Link do anúncio</label>
+          <input id={`link-${creative.id}`} type="url" value={creative.link} readonly />
+          <button type="button" class="text-link" data-copy={`link-${creative.id}`} hidden>Copiar link</button>
+        </div>
+        <p class="copy-status" role="status"></p>
+      </article>
+    ))}
+  </section>
+</StudioLayout>
+
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>("button[data-copy]")) {
+    const field = document.getElementById(button.dataset.copy ?? "");
+    const status = button.closest("article")?.querySelector(".copy-status");
+    if (!(field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) || !status) continue;
+    button.hidden = false;
+    button.addEventListener("click", async () => {
+      status.textContent = "";
+      try {
+        await navigator.clipboard.writeText(field.value);
+        status.textContent = field instanceof HTMLInputElement ? "Link copiado." : "Texto copiado.";
+      } catch {
+        field.focus();
+        field.select();
+        status.textContent = "Conteúdo selecionado para copiar.";
+      }
+    });
+  }
+</script>
+
+<style>
+  .creatives-intro { padding-block: clamp(2.3rem, 6vw, 4.5rem) 1.5rem; }
+  .creatives-intro h1 { font-size: clamp(2.65rem, 6vw, 4.8rem); }
+  .campaign-state { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .75rem 0; border-block: 1px solid var(--rule); }
+  .campaign-state a { padding-block: .55rem; }
+  .creative-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 1.75rem; padding-block: 1.5rem 3rem; }
+  .creative { min-width: 0; border-top: 1px solid var(--rule); padding-top: .85rem; }
+  .creative h2 { font-size: 1.35rem; margin: 0 0 1rem; }
+  .creative img { display: block; width: 100%; height: auto; border: 1px solid var(--rule); }
+  .creative > a { margin-block: .8rem 1.1rem; }
+  .copy-field { display: grid; gap: .3rem; margin-bottom: .6rem; }
+  .copy-field label { font-size: .88rem; font-weight: 650; }
+  .copy-field textarea, .copy-field input { width: 100%; padding: .6rem; border: 1px solid var(--muted); background: var(--white); color: var(--ink); font: inherit; font-size: .9rem; }
+  .copy-field textarea { resize: vertical; }
+  .copy-field button { justify-self: start; min-height: 2.75rem; padding: 0; background: transparent; border: 0; cursor: pointer; font: inherit; font-weight: 650; }
+  .copy-status { min-height: 1.5em; margin: 0; color: var(--muted); font-size: .85rem; }
+  @media (max-width: 850px) { .creative-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .creative-grid { grid-template-columns: 1fr; } }
+</style>

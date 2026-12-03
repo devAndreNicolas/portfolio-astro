@@ -10,6 +10,7 @@
     "typecheck": "astro check",
     "site:test": "node scripts/check-studio.mjs",
     "instagram:render": "node scripts/render-instagram.mjs",
+    "oferta:render": "node scripts/render-offer.mjs",
     "astro": "astro",
     "cv": "node scripts/cv.mjs",
     "cv:list": "node scripts/cv.mjs list",

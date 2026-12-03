@@ -3,13 +3,14 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "playwright";
 import AxeBuilder from "@axe-core/playwright";
+import { offer, offerAvailability, offerCreatives } from "../src/data/offer.mjs";
 
 const base = new URL(process.env.STUDIO_TEST_URL ?? "http://127.0.0.1:4321");
 const screenshots = process.env.STUDIO_SCREENSHOTS_DIR ?? "node_modules/.cache/studio-review";
 const configured = process.env.STUDIO_TEST_CONFIGURED === "1";
 await mkdir(screenshots, { recursive: true });
 
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE });
 const context = await browser.newContext();
 const page = await context.newPage();
 const failures = [];
@@ -42,7 +43,7 @@ try {
   assert.equal((await navigate("/servicos/"))?.status(), 200);
   const servicePaths = await page.locator("a.service-entry").evaluateAll((links) => links.map((link) => new URL(link.getAttribute("href"), location.href).pathname));
   assert.equal(servicePaths.length, 7, "O lançamento tem sete serviços disponíveis");
-  const paths = ["/", "/servicos/", "/sobre/", "/contato/", "/privacidade/", "/marca/", ...servicePaths];
+  const paths = ["/", "/servicos/", "/sobre/", "/contato/", "/privacidade/", "/marca/", "/oferta/", "/criativos/", ...servicePaths];
   const indexablePaths = ["/", "/servicos/", "/sobre/", "/contato/", ...servicePaths];
   const links = new Set();
   const titles = new Set();
@@ -58,7 +59,7 @@ try {
           await page.evaluate(() => document.fonts.ready);
           await page.screenshot({ path: join(screenshots, `home-${width}.png`), fullPage: true });
         }
-        if ([390, 1440].includes(width) && ["/servicos/", "/servicos/landing-pages/", "/contato/", "/marca/"].includes(path)) {
+        if ([390, 1440].includes(width) && ["/servicos/", "/servicos/landing-pages/", "/contato/", "/marca/", "/oferta/", "/criativos/"].includes(path)) {
           const name = path.split("/").filter(Boolean).at(-1);
           await page.evaluate(() => document.fonts.ready);
           await page.screenshot({ path: join(screenshots, `${name}-${width}.png`), fullPage: true });
@@ -96,7 +97,8 @@ try {
       const canonical = new URL(await page.locator('link[rel="canonical"]').getAttribute("href"));
       assert.equal(canonical.pathname, path);
       assert.equal(await page.locator('meta[property="og:url"]').getAttribute("content"), canonical.href);
-      assert.equal(new URL(await page.locator('meta[property="og:image"]').getAttribute("content")).pathname, "/assets/servicos-social.png");
+      const socialImage = path === offer.path ? offer.socialImage.path : "/assets/servicos-social.png";
+      assert.equal(new URL(await page.locator('meta[property="og:image"]').getAttribute("content")).pathname, socialImage);
       const indexing = page.locator('meta[name="robots"]');
       if (indexablePaths.includes(path)) assert.equal(await indexing.count(), 0, path);
       else assert.match(await indexing.getAttribute("content"), /noindex/, path);
@@ -180,6 +182,42 @@ try {
       assert.equal(download.suggestedFilename(), `post-01-${index + 1}.png`);
       assert.equal(await download.failure(), null);
     }
+
+    for (const [confirmed, remaining, price] of [[0, 3, 197], [2, 1, 197], [3, 0, 397]]) {
+      const state = offerAvailability(confirmed);
+      assert.equal(state.remaining, remaining);
+      assert.equal(state.price, price);
+      assert.equal(state.active, remaining > 0);
+      assert.ok(state.whatsappMessage.includes(`R$ ${price}`));
+      assert.equal(state.whatsappMessage.includes("Ainda tem vaga?"), remaining > 0);
+    }
+    await navigate(offer.path);
+    assert.equal(await page.locator(".offer-price .label").textContent(), offer.availability);
+    const offerContact = page.locator("main a[data-track='whatsapp_clicked']").first();
+    assert.equal(await offerContact.getAttribute("target"), "_blank");
+    assert.equal(new URL(await offerContact.getAttribute("href")).searchParams.get("text"), offer.whatsappMessage);
+    assert.ok((await context.request.get(new URL(offer.socialImage.path, base).href)).ok());
+
+    await navigate("/criativos/");
+    for (const creative of offerCreatives) {
+      const article = page.locator("article").filter({ has: page.getByRole("heading", { name: creative.name }) });
+      const image = article.locator("img");
+      await image.evaluate((element) => element.decode());
+      assert.deepEqual(await image.evaluate(({ naturalWidth, naturalHeight }) => [naturalWidth, naturalHeight]), [creative.width, creative.height]);
+      const link = new URL(await article.getByLabel("Link do anúncio").inputValue());
+      assert.equal(link.pathname, offer.path);
+      assert.equal(link.searchParams.get("utm_content"), creative.id);
+      const downloading = page.waitForEvent("download");
+      await article.getByRole("link", { name: /Baixar PNG/ }).click();
+      assert.equal((await downloading).suggestedFilename(), `${creative.id}.png`);
+    }
+    const firstCreative = page.locator("article").first();
+    for (const [name, label] of [["Copiar texto", "Texto do anúncio"], ["Copiar link", "Link do anúncio"]]) {
+      await firstCreative.getByRole("button", { name }).click();
+      await firstCreative.getByRole("status").filter({ hasText: /copiad/ }).waitFor();
+      const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+      assert.equal(clipboard.replace(/\r\n/g, "\n"), await firstCreative.getByLabel(label).inputValue());
+    }
   }
 
   await navigate("/servicos/landing-pages/?utm_source=google&utm_medium=cpc&utm_campaign=landing_maceio");
@@ -188,6 +226,7 @@ try {
   const contactUrl = new URL(page.url());
   assert.equal(contactUrl.pathname, "/contato/");
   assert.equal(contactUrl.searchParams.get("utm_campaign"), "landing_maceio");
+  await page.locator("select").waitFor({ state: "visible" });
   assert.equal(await page.locator("select").inputValue(), "landing-pages");
   const email = page.locator("main a[data-track='email_clicked']");
   assert.match(decodeURIComponent(await email.getAttribute("href")), /landing page/);

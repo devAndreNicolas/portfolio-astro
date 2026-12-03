@@ -13,12 +13,13 @@ interface Props {
   view?: "service_viewed";
   service?: string;
   noindex?: boolean;
+  socialImage?: { path: string; alt: string };
 }
-const { title, description, structuredData = [], view, service, noindex } = Astro.props;
+const { title, description, structuredData = [], view, service, noindex, socialImage } = Astro.props;
 const origin = Astro.site ?? Astro.url;
 const path = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const canonical = new URL(path, origin).href;
-const social = new URL("/assets/servicos-social.png", origin).href;
+const social = new URL(socialImage?.path ?? "/assets/servicos-social.png", origin).href;
 const schema = { "@context": "https://schema.org", "@graph": [identity(origin), ...structuredData] };
 ---
 <!doctype html>
@@ -42,11 +43,12 @@ const schema = { "@context": "https://schema.org", "@graph": [identity(origin), 
     <meta property="og:image" content={social} />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:image:alt" content="André Nicolas. Sistemas, sites e automações. Maceió e remoto." />
+    <meta property="og:image:alt" content={socialImage?.alt ?? "André Nicolas. Sistemas, sites e automações. Maceió e remoto."} />
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content={title} />
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={social} />
+    {socialImage && <meta name="twitter:image:alt" content={socialImage.alt} />}
     <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, "\\u003c")} />
   </head>
   <body class="studio" data-page-view={view} data-page-service={service}>
