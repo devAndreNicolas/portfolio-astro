@@ -13,6 +13,16 @@ const creatives = offerCreatives.map((creative) => {
   }).toString();
   return { ...creative, link: link.href };
 });
+const testLinks = [
+  { mode: "teste", label: "Link com divisão A/B" },
+  { mode: "a", label: "Prévia A · Direta" },
+  { mode: "b", label: "Prévia B · Indicação" },
+].map(({ mode, label }) => {
+  const link = new URL(creatives[0].link);
+  link.searchParams.set("variacao", mode);
+  if (mode !== "teste") link.searchParams.set("ab_preview", "1");
+  return { mode, label, href: link.href };
+});
 ---
 
 <StudioLayout title="Criativos da oferta | André Nicolas" description="Artes, textos e links para os anúncios do site com painel de orçamentos." noindex>
@@ -46,6 +56,26 @@ const creatives = offerCreatives.map((creative) => {
         <p class="copy-status" role="status"></p>
       </article>
     ))}
+  </section>
+  <section class="studio-wrap creative-test" aria-label="Teste de manchetes">
+    <article>
+      <h2>Teste A/B da oferta</h2>
+      <p>Use o link com divisão A/B no mesmo anúncio. Cada entrada recebe uma das duas manchetes por sorteio. Preço, anúncio e restante da página são iguais.</p>
+      <div class="test-links">
+        {testLinks.map(({ mode, label, href }) => (
+          <div class="copy-field">
+            <label for={`offer-test-${mode}`}>{label}</label>
+            <input id={`offer-test-${mode}`} type="url" value={href} readonly />
+            <div class="test-actions">
+              <a class="text-link" href={href} target="_blank" rel="noopener noreferrer">Abrir <span aria-hidden="true">↗</span></a>
+              <button type="button" class="text-link" data-copy={`offer-test-${mode}`} hidden>Copiar link</button>
+            </div>
+          </div>
+        ))}
+      </div>
+      <p class="copy-status" role="status"></p>
+      <p>Com medição autorizada, compare cliques no WhatsApp em relação às visitas de cada variante. Três vagas ajudam a observar interesse, com pouco volume para concluir qual versão é melhor.</p>
+    </article>
   </section>
 </StudioLayout>
 
@@ -85,6 +115,13 @@ const creatives = offerCreatives.map((creative) => {
   .copy-field textarea { resize: vertical; }
   .copy-field button { justify-self: start; min-height: 2.75rem; padding: 0; background: transparent; border: 0; cursor: pointer; font: inherit; font-weight: 650; }
   .copy-status { min-height: 1.5em; margin: 0; color: var(--muted); font-size: .85rem; }
+  .creative-test { border-top: 1px solid var(--rule); padding-block: 1.5rem 2.5rem; }
+  .creative-test h2 { font-size: clamp(1.65rem, 4vw, 2.4rem); }
+  .creative-test p:not(.copy-status) { margin-block: .75rem; max-width: 68ch; }
+  .test-links { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .85rem; margin-top: 1.1rem; }
+  .test-actions { display: flex; flex-wrap: wrap; gap: .9rem; align-items: center; }
+  .test-actions a { padding-block: .65rem; }
   @media (max-width: 850px) { .creative-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
   @media (max-width: 560px) { .creative-grid { grid-template-columns: 1fr; } }
+  @media (max-width: 720px) { .test-links { grid-template-columns: 1fr; } }
 </style>

@@ -197,16 +197,23 @@ try {
     assert.equal(await offerContact.getAttribute("target"), "_blank");
     assert.equal(new URL(await offerContact.getAttribute("href")).searchParams.get("text"), offer.whatsappMessage);
     assert.ok((await context.request.get(new URL(offer.socialImage.path, base).href)).ok());
-    assert.equal(await page.locator("header nav").count(), 0, "Oferta sem navegação comercial");
-    await page.getByLabel("Tipo de serviço").selectOption("Fotografia de eventos");
-    await page.getByRole("button", { name: "Simular pedido" }).click();
-    assert.equal(await page.locator("[data-demo-title]").textContent(), "Fotografia de eventos");
+    assert.ok(await page.locator("header nav").count(), "Oferta com navegação comercial");
+    assert.match(await page.locator("h1").innerText(), /Mostre seu trabalho/);
     await page.getByLabel("Valor médio de uma venda (R$)").fill("100");
     await page.getByLabel("Margem estimada depois dos custos (%)").fill("20");
     await page.getByRole("button", { name: "Calcular" }).click();
     assert.equal(await page.locator("[data-sales-needed]").textContent(), `${Math.ceil(offer.price / 20)} vendas`);
+    await navigate("/oferta/?variacao=b");
+    assert.match(await page.locator("h1").innerText(), /Quando indicarem sua empresa/);
+    await navigate("/oferta/?variacao=teste&utm_content=feed-oferta");
+    const split = new URL(page.url());
+    assert.match(split.searchParams.get("variacao"), /^[ab]$/);
+    assert.equal(split.searchParams.get("utm_content"), "feed-oferta");
+    await page.reload();
+    assert.equal(new URL(page.url()).searchParams.get("variacao"), split.searchParams.get("variacao"));
 
     await navigate("/criativos/");
+    assert.equal(new URL(await page.getByLabel("Link com divisão A/B").inputValue()).searchParams.get("variacao"), "teste");
     for (const creative of offerCreatives) {
       const article = page.locator("article").filter({ has: page.getByRole("heading", { name: creative.name }) });
       const image = article.locator("img");

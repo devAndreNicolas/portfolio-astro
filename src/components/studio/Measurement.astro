@@ -64,10 +64,12 @@ import { business } from "../../data/business";
 
   function track(name: string, extra: EventProperties = {}) {
     if (!started || choice !== "granted") return;
+    const offerVariant = current.searchParams.get("ab_preview") === "1" ? undefined : document.documentElement.dataset.offerVariant;
     gtag("event", name, {
       page_location: `${location.origin}${location.pathname}`,
       page_referrer: "",
       source_page: location.pathname,
+      ...(offerVariant && (name === "page_view" || extra.service === "site-com-painel") ? { offer_variant: offerVariant } : {}),
       ...(location.pathname === "/contato/" && originPage && commercialPath.test(originPage) ? { origin_page: originPage } : {}),
       ...attribution,
       ...extra,

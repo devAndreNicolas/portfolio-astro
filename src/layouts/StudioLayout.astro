@@ -2,7 +2,6 @@
 import Header from "../components/studio/Header.astro";
 import Footer from "../components/studio/Footer.astro";
 import Measurement from "../components/studio/Measurement.astro";
-import Mark from "../components/studio/Mark.astro";
 import { business } from "../data/business";
 import { identity } from "../data/seo";
 import "../styles/studio.css";
@@ -14,10 +13,9 @@ interface Props {
   view?: "service_viewed";
   service?: string;
   noindex?: boolean;
-  campaign?: boolean;
   socialImage?: { path: string; alt: string };
 }
-const { title, description, structuredData = [], view, service, noindex, socialImage, campaign = false } = Astro.props;
+const { title, description, structuredData = [], view, service, noindex, socialImage } = Astro.props;
 const origin = Astro.site ?? Astro.url;
 const path = Astro.url.pathname.endsWith("/") ? Astro.url.pathname : `${Astro.url.pathname}/`;
 const canonical = new URL(path, origin).href;
@@ -51,19 +49,14 @@ const schema = { "@context": "https://schema.org", "@graph": [identity(origin), 
     <meta name="twitter:description" content={description} />
     <meta name="twitter:image" content={social} />
     {socialImage && <meta name="twitter:image:alt" content={socialImage.alt} />}
+    <slot name="head" />
     <script is:inline type="application/ld+json" set:html={JSON.stringify(schema).replace(/</g, "\\u003c")} />
   </head>
   <body class="studio" data-page-view={view} data-page-service={service}>
     <a class="skip-link" href="#conteudo">Ir para o conteúdo</a>
-    {campaign ? <header class="studio-header"><div class="studio-wrap header-inner"><span class="wordmark"><Mark /><span>{business.name}<small>Desenvolvimento de software</small></span></span></div></header> : <Header />}
+    <Header />
     <main id="conteudo" tabindex="-1"><slot /></main>
-    {campaign ? <footer class="studio-wrap campaign-footer"><span>{business.name} · Maceió, AL</span><a href="/privacidade/">Privacidade</a>{business.analyticsId && <button type="button" class="text-link" data-privacy-open>Preferências de medição</button>}</footer> : <Footer />}
+    <Footer />
     <Measurement />
   </body>
 </html>
-
-<style>
-  .campaign-footer { display: flex; flex-wrap: wrap; gap: .6rem 1.35rem; padding-block: 1.25rem 1.75rem; font-size: .85rem; }
-  .campaign-footer button { background: transparent; border: 0; padding: 0; cursor: pointer; }
-  @media (max-width: 650px) { .campaign-footer { padding-bottom: 6rem; } }
-</style>
