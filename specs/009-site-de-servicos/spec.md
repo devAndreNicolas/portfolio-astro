@@ -27,6 +27,7 @@ A página inicial apresenta a contratação direta de André Nicolas para resolv
 - Esta implementação entrega a página anunciada e o material de campanha. Site e painel de cada cliente são entregas do serviço contratado.
 - A oferta usa o cabeçalho e o rodapé comerciais. A página mantém um resumo do produto, links para serviços e apresentação profissional, a calculadora de vendas para cobrir o investimento e respostas comerciais. O painel é apresentado como parte do serviço contratado.
 - O teste A/B compara apenas a manchete. `?variacao=a` fixa a versão direta, `?variacao=b` fixa a versão de indicação e `?variacao=teste` distribui cada entrada aleatoriamente e fixa a versão na URL, preservando UTMs. A URL sem parâmetro mostra A sem incluir tráfego orgânico no teste. Com consentimento, `page_view` e `whatsapp_clicked` na oferta incluem `offer_variant` quando a visita integra o teste. No GA4, registrar esse parâmetro como dimensão de evento. Comparar visitantes que clicaram com visitantes expostos por variante e acompanhar contatos reais separadamente.
+- Na abertura, explicitar que o cliente pode pedir orçamento pelo site e continuar a conversa no WhatsApp. A condição de R$ 397 começa quando as três vagas forem preenchidas.
 
 ## Direção visual
 

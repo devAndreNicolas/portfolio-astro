@@ -204,7 +204,7 @@ try {
     await page.getByRole("button", { name: "Calcular" }).click();
     assert.equal(await page.locator("[data-sales-needed]").textContent(), `${Math.ceil(offer.price / 20)} vendas`);
     await navigate("/oferta/?variacao=b");
-    assert.match(await page.locator("h1").innerText(), /Quando indicarem sua empresa/);
+    assert.match(await page.locator("h1").innerText(), /Indicaram sua empresa\?/);
     await navigate("/oferta/?variacao=teste&utm_content=feed-oferta");
     const split = new URL(page.url());
     assert.match(split.searchParams.get("variacao"), /^[ab]$/);

@@ -41,20 +41,20 @@ const questions = [
 
   <header class="studio-wrap offer-hero">
     <div class="offer-intro">
-      <p class="label">Site profissional com painel de orçamentos</p>
+      <p class="label">Sites para autônomos e pequenas empresas</p>
       <h1>
         <span class="variant-a">Mostre seu trabalho. <em>Receba pedidos de orçamento.</em></span>
-        <span class="variant-b">Quando indicarem sua empresa, <em>mande seu site.</em></span>
+        <span class="variant-b">Indicaram sua empresa? <em>Mostre seu trabalho em um link.</em></span>
       </h1>
-      <p class="lead">Use o mesmo link nas indicações, no Instagram ou nos anúncios. Quem se interessar vê seus serviços, pode pedir orçamento e seguir pelo WhatsApp.</p>
+      <p class="lead">Divulgue seu site no Instagram, em anúncios ou por indicação. Quem se interessar pode ver seus serviços, pedir um orçamento e continuar a conversa pelo WhatsApp.</p>
       <a href="#incluido" class="text-link">Veja o que está incluído <span aria-hidden="true">↓</span></a>
     </div>
     <div class="offer-price" data-inline-offer-cta>
       <p class="label">{offer.availability}</p>
       <p class="price"><span>R$</span> {offer.price}</p>
-      <p class="price-includes">Criação do site, painel e 12 meses no ar.</p>
-      {offer.active && <p class="price-after">Após as {offer.totalSlots} vagas, R$ {offer.regularPrice}.</p>}
-      <p class="price-extra">Domínio à parte. Após o primeiro ano, renovação opcional de R$ {offer.renewalPrice}/ano.</p>
+      <p class="price-includes">Site, painel de orçamentos e 12 meses de hospedagem.</p>
+      {offer.active && <p class="price-after">Quando as {offer.totalSlots} vagas forem preenchidas, o pacote passa a R$ {offer.regularPrice}.</p>}
+      <p class="price-extra">Domínio à parte. A renovação depois de 12 meses é opcional e custa R$ {offer.renewalPrice} por ano.</p>
       <Button href={whatsapp} variant="green" newTab event="whatsapp_clicked" service="site-com-painel">{action}</Button>
     </div>
   </header>
