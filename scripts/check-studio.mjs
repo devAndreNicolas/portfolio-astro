@@ -43,7 +43,7 @@ try {
   assert.equal((await navigate("/servicos/"))?.status(), 200);
   const servicePaths = await page.locator("a.service-entry").evaluateAll((links) => links.map((link) => new URL(link.getAttribute("href"), location.href).pathname));
   assert.equal(servicePaths.length, 7, "O lançamento tem sete serviços disponíveis");
-  const paths = ["/", "/servicos/", "/sobre/", "/contato/", "/privacidade/", "/marca/", "/oferta/", "/criativos/", ...servicePaths];
+  const paths = ["/", "/servicos/", "/sobre/", "/contato/", "/privacidade/", "/marca/", "/ofertas/", "/oferta/", "/criativos/", ...servicePaths];
   const indexablePaths = ["/", "/servicos/", "/sobre/", "/contato/", ...servicePaths];
   const links = new Set();
   const titles = new Set();
@@ -198,13 +198,13 @@ try {
     assert.equal(new URL(await offerContact.getAttribute("href")).searchParams.get("text"), offer.whatsappMessage);
     assert.ok((await context.request.get(new URL(offer.socialImage.path, base).href)).ok());
     assert.ok(await page.locator("header nav").count(), "Oferta com navegação comercial");
-    assert.match(await page.locator("h1").innerText(), /Mostre seu trabalho/);
+    assert.match(await page.locator("h1").innerText(), /Conquiste mais clientes/);
     await page.getByLabel("Valor médio de uma venda (R$)").fill("100");
     await page.getByLabel("Margem estimada depois dos custos (%)").fill("20");
     await page.getByRole("button", { name: "Calcular" }).click();
     assert.equal(await page.locator("[data-sales-needed]").textContent(), `${Math.ceil(offer.price / 20)} vendas`);
     await navigate("/oferta/?variacao=b");
-    assert.match(await page.locator("h1").innerText(), /Indicaram sua empresa\?/);
+    assert.match(await page.locator("h1").innerText(), /Seu próprio site para divulgar serviços/);
     await navigate("/oferta/?variacao=teste&utm_content=feed-oferta");
     const split = new URL(page.url());
     assert.match(split.searchParams.get("variacao"), /^[ab]$/);

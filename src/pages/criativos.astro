@@ -15,8 +15,8 @@ const creatives = offerCreatives.map((creative) => {
 });
 const testLinks = [
   { mode: "teste", label: "Link com divisão A/B" },
-  { mode: "a", label: "Prévia A · Direta" },
-  { mode: "b", label: "Prévia B · Indicação" },
+  { mode: "a", label: "Prévia A · Conquistar clientes" },
+  { mode: "b", label: "Prévia B · Receber orçamentos" },
 ].map(({ mode, label }) => {
   const link = new URL(creatives[0].link);
   link.searchParams.set("variacao", mode);
@@ -33,7 +33,10 @@ const testLinks = [
       {offer.active
         ? <strong>{offer.availability} · R$ {offer.price}</strong>
         : <strong>Oferta de R$ {offer.promotionPrice} encerrada. Retire estes anúncios de circulação.</strong>}
-      <a href={offer.path} class="text-link">Ver página da oferta <span aria-hidden="true">↗</span></a>
+      <div class="campaign-links">
+        <a href="/ofertas/" class="text-link">Ver todas as ofertas</a>
+        <a href={offer.path} class="text-link">Ver página da oferta <span aria-hidden="true">↗</span></a>
+      </div>
     </div>
   </header>
 
@@ -104,6 +107,7 @@ const testLinks = [
   .creatives-intro h1 { font-size: clamp(2.65rem, 6vw, 4.8rem); }
   .campaign-state { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .5rem 1rem; padding: .75rem 0; border-block: 1px solid var(--rule); }
   .campaign-state a { padding-block: .55rem; }
+  .campaign-links { display: flex; flex-wrap: wrap; gap: .25rem 1rem; }
   .creative-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 1.75rem; padding-block: 1.5rem 3rem; }
   .creative { min-width: 0; border-top: 1px solid var(--rule); padding-top: .85rem; }
   .creative h2 { font-size: 1.35rem; margin: 0 0 1rem; }

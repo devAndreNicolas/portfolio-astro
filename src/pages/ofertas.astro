@@ -1,0 +1,48 @@
+---
+import StudioLayout from "../layouts/StudioLayout.astro";
+import { offer } from "../data/offer.mjs";
+
+const price = new Intl.NumberFormat("pt-BR", {
+  style: "currency",
+  currency: "BRL",
+  maximumFractionDigits: 0,
+}).format(offer.price);
+---
+
+<StudioLayout title="Ofertas atuais | André Nicolas" description="Acesse as páginas das ofertas vigentes e os materiais de campanha de André Nicolas." noindex>
+  <header class="studio-wrap inner-hero offers-intro">
+    <h1>Ofertas atuais</h1>
+    <p>Links das ofertas vigentes e dos materiais de divulgação.</p>
+  </header>
+
+  <section class="studio-wrap offers-list" aria-label="Ofertas vigentes">
+    <article class="offer-entry">
+      <div>
+        <h2>{offer.title}</h2>
+        <p>Criação do site, painel de orçamentos e 12 meses de hospedagem. Domínio à parte.</p>
+        <div class="entry-links">
+          <a href={offer.path} class="text-link">Abrir oferta · {offer.path}</a>
+          <a href="/criativos/" class="text-link">Criativos e links do teste A/B <span aria-hidden="true">↗</span></a>
+        </div>
+      </div>
+      <div class="entry-price">
+        <strong>{price}</strong>
+        <p class="label">{offer.active ? offer.availability : "Preço atual"}</p>
+      </div>
+    </article>
+  </section>
+</StudioLayout>
+
+<style>
+  .offers-intro { padding-block: clamp(2.5rem, 6vw, 4.5rem) 1.6rem; }
+  .offers-intro h1 { font-size: clamp(2.7rem, 6vw, 5.2rem); }
+  .offers-intro p { margin-top: .6rem; }
+  .offers-list { padding-bottom: clamp(3rem, 8vw, 6rem); }
+  .offer-entry { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 1rem 2.5rem; border-block: 1px solid var(--rule); padding-block: 1.5rem; }
+  .offer-entry h2 { font-size: clamp(1.45rem, 3vw, 2.3rem); }
+  .offer-entry h2 + p { margin-top: .7rem; }
+  .entry-links { display: flex; flex-wrap: wrap; gap: .25rem 1.25rem; margin-top: .55rem; }
+  .entry-links a { display: inline-flex; align-items: center; gap: .25rem; min-height: 2.75rem; }
+  .entry-price strong { display: block; font: 650 clamp(1.75rem, 3vw, 2.5rem)/1 var(--font-title); color: var(--blue); }
+  .entry-price p { margin-top: .4rem; }
+</style>
