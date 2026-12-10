@@ -15,8 +15,8 @@ const creatives = offerCreatives.map((creative) => {
 });
 const testLinks = [
   { mode: "teste", label: "Link com divisão A/B" },
-  { mode: "a", label: "Prévia A · Conquistar clientes" },
-  { mode: "b", label: "Prévia B · Receber orçamentos" },
+  { mode: "a", label: "Prévia A · Seu site profissional" },
+  { mode: "b", label: "Prévia B · Apresente seu negócio" },
 ].map(({ mode, label }) => {
   const link = new URL(creatives[0].link);
   link.searchParams.set("variacao", mode);
@@ -25,7 +25,7 @@ const testLinks = [
 });
 ---
 
-<StudioLayout title="Criativos da oferta | André Nicolas" description="Artes, textos e links para os anúncios do site com painel de orçamentos." noindex>
+<StudioLayout title="Criativos da oferta | André Nicolas" description="Artes, textos e links para os anúncios do site com gestão de conteúdo e painel de pedidos." noindex>
   <header class="studio-wrap inner-hero creatives-intro">
     <h1>Criativos da oferta</h1>
     <p>Baixe as artes e copie o texto e o link de cada anúncio.</p>

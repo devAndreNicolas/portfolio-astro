@@ -198,13 +198,11 @@ try {
     assert.equal(new URL(await offerContact.getAttribute("href")).searchParams.get("text"), offer.whatsappMessage);
     assert.ok((await context.request.get(new URL(offer.socialImage.path, base).href)).ok());
     assert.ok(await page.locator("header nav").count(), "Oferta com navegação comercial");
-    assert.match(await page.locator("h1").innerText(), /Conquiste mais clientes/);
-    await page.getByLabel("Valor médio de uma venda (R$)").fill("100");
-    await page.getByLabel("Margem estimada depois dos custos (%)").fill("20");
-    await page.getByRole("button", { name: "Calcular" }).click();
-    assert.equal(await page.locator("[data-sales-needed]").textContent(), `${Math.ceil(offer.price / 20)} vendas`);
+    assert.match(await page.locator("h1").innerText(), /Seu site profissional/);
+    assert.ok(await page.getByRole("heading", { name: "Área do dono", exact: true }).isVisible());
+    assert.ok(await page.getByText("Seu painel guarda o pedido do site", { exact: false }).isVisible());
     await navigate("/oferta/?variacao=b");
-    assert.match(await page.locator("h1").innerText(), /Seu próprio site para divulgar serviços/);
+    assert.match(await page.locator("h1").innerText(), /Apresente seu negócio/);
     await navigate("/oferta/?variacao=teste&utm_content=feed-oferta");
     const split = new URL(page.url());
     assert.match(split.searchParams.get("variacao"), /^[ab]$/);

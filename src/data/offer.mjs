@@ -16,15 +16,15 @@ export function offerAvailability(confirmed = confirmedSlots) {
     : remaining > 1 ? `Restam ${remaining} vagas nesse valor`
       : active ? "Última vaga nesse valor" : `Vagas de R$ ${promotionPrice} preenchidas`;
   const whatsappMessage = active
-    ? `Oi, André! Vi a oferta de R$ ${price} para o site com painel de orçamentos. Ainda tem vaga? Quero entender como posso divulgar meu trabalho e receber pedidos pelo site.`
-    : `Oi, André! Vi o pacote de R$ ${price} para o site com painel de orçamentos. Quero entender como funcionaria para minha empresa.`;
+    ? `Oi, André! Quero o site de R$ ${price}, com área para editar conteúdos e painel de pedidos. Ainda tem vaga? Podemos combinar os detalhes para minha empresa?`
+    : `Oi, André! Quero o site de R$ ${price}, com área para editar conteúdos e painel de pedidos. Podemos combinar os detalhes para minha empresa?`;
 
   return { active, remaining, price, availability, whatsappMessage };
 }
 
 export const offer = {
   path: "/oferta/",
-  title: "Site profissional com painel de orçamentos",
+  title: "Site profissional com gestão de conteúdo e pedidos",
   promotionPrice,
   regularPrice,
   renewalPrice: 99,
@@ -33,7 +33,7 @@ export const offer = {
   ...offerAvailability(),
   socialImage: {
     path: "/assets/oferta/compartilhamento.png",
-    alt: "André Nicolas. Seu próximo cliente precisa conhecer seu trabalho. Site profissional com painel de orçamentos.",
+    alt: "André Nicolas. Seu site, nas suas mãos. Site profissional com gestão de conteúdo e painel de pedidos.",
   },
 };
 
@@ -46,10 +46,10 @@ export const offerCreatives = [
     theme: "blue",
     width: 1080,
     height: 1350,
-    headline: "Seu próximo cliente precisa conhecer seu trabalho.",
-    support: "Site profissional para mostrar seus serviços e receber pedidos de orçamento.",
-    caption: `Quando alguém encontra sua empresa, consegue ver o que você oferece e pedir um orçamento? Eu monto um site com seus serviços, fotos e um painel para você acompanhar os pedidos. Você pode usar o link nas redes sociais, nas indicações e nos anúncios.\n\n${terms}\n\nToque em Saiba mais e experimente como um pedido aparece no painel.`,
-    alt: `Seu próximo cliente precisa conhecer seu trabalho. Site profissional para receber pedidos de orçamento. ${terms}`,
+    headline: "Seu site, nas suas mãos.",
+    support: "Edite seus conteúdos. Acompanhe os pedidos do site.",
+    caption: `Eu crio seu site e você atualiza textos, produtos e serviços pela área do dono. Seu cliente preenche um formulário curto, o pedido fica no painel e ele pode abrir o WhatsApp com uma mensagem pronta para conferir e enviar.\n\n${terms}\n\nToque em Saiba mais para ver o pacote e falar comigo.`,
+    alt: `Seu site, nas suas mãos. Edite conteúdos e acompanhe pedidos. ${terms}`,
   },
   {
     id: "feed-indicacao",
@@ -58,9 +58,9 @@ export const offerCreatives = [
     width: 1080,
     height: 1350,
     headline: "Quando alguém indica sua empresa, que link você manda?",
-    support: "Mostre seus serviços em um link que já recebe pedidos de orçamento.",
-    caption: `Quando alguém indica sua empresa, que link você manda?\n\nCom um site próprio, a pessoa pode ver o que você faz, conhecer exemplos do seu trabalho e pedir orçamento. O pedido fica no painel, com o contato e o que ela precisa, para você dar retorno pelo WhatsApp.\n\n${terms}\n\nToque em Saiba mais e veja o caminho de um pedido.`,
-    alt: `Quando alguém indica sua empresa, que link você manda? Site com painel de orçamentos. ${terms}`,
+    support: "Um site para apresentar seu trabalho, editar conteúdos e receber pedidos.",
+    caption: `Quando alguém indica sua empresa, que link você manda?\n\nTenha um site com seus produtos e serviços e uma área para atualizar os conteúdos. Quem se interessa preenche um formulário curto. Você vê o pedido no painel, e o cliente pode continuar no WhatsApp com a mensagem pronta. As conversas ficam no WhatsApp.\n\n${terms}\n\nToque em Saiba mais e veja o que está incluído.`,
+    alt: `Quando alguém indica sua empresa, que link você manda? Site com gestão de conteúdo e pedidos. ${terms}`,
   },
   {
     id: "story-oferta",
@@ -68,9 +68,9 @@ export const offerCreatives = [
     theme: "ink",
     width: 1080,
     height: 1920,
-    headline: "Dê a quem viu seu trabalho um jeito de pedir orçamento.",
-    support: "Site para divulgar seus serviços. Painel para acompanhar pedidos.",
-    caption: `Divulgue seus serviços e dê a quem se interessar um jeito de pedir orçamento. ${terms} Veja o que está incluído.`,
-    alt: `Dê a quem viu seu trabalho um jeito de pedir orçamento. Site e painel. ${terms}`,
+    headline: "Mostre seu trabalho. Receba pedidos.",
+    support: "Site com área para editar conteúdos e painel de pedidos.",
+    caption: `Seu site para apresentar produtos e serviços, com área para atualizar conteúdos e painel dos pedidos recebidos pelo formulário. Seu cliente pode abrir o WhatsApp com uma mensagem pronta para enviar. ${terms} Veja o pacote completo.`,
+    alt: `Mostre seu trabalho. Receba pedidos. Site com gestão de conteúdo e painel de pedidos. ${terms}`,
   },
 ].map((creative) => ({ ...creative, image: `/assets/oferta/${creative.id}.png` }));

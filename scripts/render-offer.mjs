@@ -70,7 +70,7 @@ try {
       width: 1200,
       height: 630,
       headline: offerCreatives[0].headline,
-      support: "Site profissional com painel de orçamentos.",
+      support: "Site com gestão de conteúdo e painel de pedidos.",
     },
   ];
   for (const asset of assets) {
